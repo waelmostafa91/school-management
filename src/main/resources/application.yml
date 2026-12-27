@@ -1,8 +1,8 @@
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/school_db
-    username: school
-    password: school123
+    username: ${SPRING_DATASOURCE_USERNAME:school}
+    password: ${SPRING_DATASOURCE_PASSWORD:school123}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:

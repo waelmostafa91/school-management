@@ -18,12 +18,6 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
-    private final JwtService jwtService;
-
-    public AuthController(JwtService jwtService) {
-        this.jwtService = jwtService;
-    }
-
     /**
      * Placeholder login endpoint. Ticket #5 validates credentials and
      * issues a JWT access token.

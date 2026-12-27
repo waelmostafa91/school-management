@@ -33,7 +33,7 @@ services:
       SPRING_LIQUIBASE_ENABLED: "true"
       SPRING_LIQUIBASE_CHANGE_LOG: classpath:db/changelog/db.changelog-master.xml
       SPRING_PROFILES_ACTIVE: docker
-      APP_JWT_SECRET: school-management-secret-key-change-in-production
+      APP_JWT_SECRET: dev-secret-key-change-in-production
       APP_JWT_EXPIRATION: 86400000
     ports:
       - "8080:8080"
