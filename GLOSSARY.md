@@ -56,6 +56,10 @@ _Avoid*: schedule, roster, planner
 An assessment of a **Subject** for a **Class** within a **Term**, for which **Mark**s are recorded.
 _Avoid*: test, assessment
 
+**Enrolment**:
+A record that a **Student** is enrolled in a **Class** for an **Academic Year**.
+_Avoid*: registration, sign-up
+
 **Mark**:
 A score a **Student** achieves on an **Exam**, recorded against the **Student**, **Exam**, and **Term**.
 _Avoid*: grade, score, result
@@ -95,3 +99,7 @@ _Avoid*: material fee, textbook fee
 **Payment**:
 Money paid by a **Parent / Guardian** against one or more **Fee**s.
 _Avoid*: transaction, remittance
+
+**User**:
+An account that can authenticate to the system, with a role of ADMIN, TEACHER, PARENT, or STUDENT.
+_Avoid*: account, profile, login

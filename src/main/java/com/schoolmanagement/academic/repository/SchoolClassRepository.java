@@ -20,4 +20,6 @@ public interface SchoolClassRepository extends JpaRepository<SchoolClass, UUID> 
 
     boolean existsByNameAndGradeLevelIdAndAcademicYearId(
             String name, UUID gradeLevelId, UUID academicYearId);
+
+    boolean existsByHomeroomTeacherId(UUID homeroomTeacherId);
 }

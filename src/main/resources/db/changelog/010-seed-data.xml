@@ -92,4 +92,23 @@
         </rollback>
     </changeSet>
 
+    <changeSet id="010-seed-admin-user" author="school-management">
+        <insert tableName="user">
+            <column name="id" value="aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa"/>
+            <column name="username" value="admin"/>
+            <column name="email" value="admin@school.local"/>
+            <column name="password" value="$2a$10$X0G4J7Z0K2L3M4N5O6P7Q8R9S0T1U2V3W4X5Y6Z7A8B9C0D1E2F"/>
+            <column name="role" value="ADMIN"/>
+            <column name="enabled" value="true"/>
+            <column name="created_at" value="2026-08-01T00:00:00Z"/>
+            <column name="updated_at" value="2026-08-01T00:00:00Z"/>
+            <column name="created_by" value="system"/>
+            <column name="updated_by" value="system"/>
+        </insert>
+
+        <rollback>
+            <delete tableName="user"/>
+        </rollback>
+    </changeSet>
+
 </databaseChangeLog>

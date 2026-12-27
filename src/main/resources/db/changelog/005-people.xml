@@ -1,0 +1,279 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="005-create-user" author="school-management">
+        <createTable tableName="user" remarks="User accounts for authentication">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_user" nullable="false"/>
+            </column>
+            <column name="username" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="email" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="password" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="enabled" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <sql>
+            ALTER TABLE "user"
+                ADD CONSTRAINT uq_user_username UNIQUE (username);
+        </sql>
+
+        <sql>
+            ALTER TABLE "user"
+                ADD CONSTRAINT uq_user_email UNIQUE (email);
+        </sql>
+
+        <rollback>
+            <dropTable tableName="user"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="005-create-parent-guardian" author="school-management">
+        <createTable tableName="parent_guardian" remarks="Parent/Guardian domain records">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_parent_guardian" nullable="false"/>
+            </column>
+            <column name="user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+            <column name="phone" type="VARCHAR(50)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="email" type="VARCHAR(255)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="relationship" type="VARCHAR(50)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <sql>
+            ALTER TABLE parent_guardian
+                ADD CONSTRAINT fk_parent_guardian_user
+                FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE parent_guardian
+                ADD CONSTRAINT uq_parent_guardian_user UNIQUE (user_id);
+        </sql>
+
+        <rollback>
+            <dropTable tableName="parent_guardian"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="005-create-teacher" author="school-management">
+        <createTable tableName="teacher" remarks="Teacher domain records">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_teacher" nullable="false"/>
+            </column>
+            <column name="user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+            <column name="employee_id" type="VARCHAR(50)">
+                <constraints nullable="true"/>
+            </column>
+            <column name="hire_date" type="DATE">
+                <constraints nullable="true"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <sql>
+            ALTER TABLE teacher
+                ADD CONSTRAINT fk_teacher_user
+                FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE teacher
+                ADD CONSTRAINT uq_teacher_user UNIQUE (user_id);
+        </sql>
+
+        <sql>
+            ALTER TABLE teacher
+                ADD CONSTRAINT uq_teacher_employee_id UNIQUE (employee_id);
+        </sql>
+
+        <rollback>
+            <dropTable tableName="teacher"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="005-create-student" author="school-management">
+        <createTable tableName="student" remarks="Student domain records">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_student" nullable="false"/>
+            </column>
+            <column name="user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+            <column name="birthdate" type="DATE">
+                <constraints nullable="true"/>
+            </column>
+            <column name="parent_guardian_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <sql>
+            ALTER TABLE student
+                ADD CONSTRAINT fk_student_user
+                FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE student
+                ADD CONSTRAINT fk_student_parent_guardian
+                FOREIGN KEY (parent_guardian_id) REFERENCES parent_guardian(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE student
+                ADD CONSTRAINT uq_student_user UNIQUE (user_id);
+        </sql>
+
+        <rollback>
+            <dropTable tableName="student"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="005-create-enrolment" author="school-management">
+        <createTable tableName="enrolment" remarks="Student enrolment in a class for an academic year">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_enrolment" nullable="false"/>
+            </column>
+            <column name="student_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="class_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="academic_year_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="enrolled_at" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <sql>
+            ALTER TABLE enrolment
+                ADD CONSTRAINT fk_enrolment_student
+                FOREIGN KEY (student_id) REFERENCES student(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE enrolment
+                ADD CONSTRAINT fk_enrolment_class
+                FOREIGN KEY (class_id) REFERENCES school_class(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE enrolment
+                ADD CONSTRAINT fk_enrolment_academic_year
+                FOREIGN KEY (academic_year_id) REFERENCES academic_year(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE enrolment
+                ADD CONSTRAINT uq_enrolment_student_class_year UNIQUE (student_id, class_id, academic_year_id);
+        </sql>
+
+        <rollback>
+            <dropTable tableName="enrolment"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="005-add-homeroom-teacher-fk" author="school-management">
+        <sql>
+            ALTER TABLE school_class
+                ADD CONSTRAINT fk_school_class_homeroom_teacher
+                FOREIGN KEY (homeroom_teacher_id) REFERENCES teacher(id) ON DELETE RESTRICT;
+        </sql>
+
+        <rollback>
+            <sql>ALTER TABLE school_class DROP CONSTRAINT IF EXISTS fk_school_class_homeroom_teacher;</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
