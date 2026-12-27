@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="001-create-academic-year" author="school-management">
+        <createTable tableName="academic_year" remarks="Academic years (e.g. 2026-2027)">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_academic_year" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_academic_year_name"/>
+            </column>
+            <column name="start_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="end_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <sql>
+            ALTER TABLE academic_year
+                ADD CONSTRAINT chk_academic_year_dates CHECK (end_date &gt; start_date);
+        </sql>
+
+        <!-- Database-level guarantee that at most one non-deleted academic year is active -->
+        <sql>
+            CREATE UNIQUE INDEX uq_academic_year_single_active
+                ON academic_year (is_active)
+                WHERE is_active = TRUE AND deleted_at IS NULL;
+        </sql>
+
+        <rollback>
+            <sql>DROP INDEX IF EXISTS uq_academic_year_single_active;</sql>
+            <dropTable tableName="academic_year"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
