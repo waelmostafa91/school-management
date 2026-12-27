@@ -7,6 +7,7 @@
 
     <!-- Module changelogs are included here in dependency order -->
     <include file="db/changelog/001-initial-schema.xml" relativeToChangelogFile="false"/>
-    <!-- <include file="db/changelog/010-seed-data.xml" relativeToChangelogFile="false"/> -->
+    <include file="db/changelog/002-grade-level.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/010-seed-data.xml" relativeToChangelogFile="false"/>
 
 </databaseChangeLog>
