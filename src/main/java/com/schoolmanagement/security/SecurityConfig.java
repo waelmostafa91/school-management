@@ -41,7 +41,9 @@ public class SecurityConfig {
                     "/api/v1/terms",
                     "/api/v1/terms/**",
                     "/api/v1/grade-levels",
-                    "/api/v1/grade-levels/**"
+                    "/api/v1/grade-levels/**",
+                    "/api/v1/school-classes",
+                    "/api/v1/school-classes/**"
                 ).permitAll()
                 // Everything else requires authentication (placeholder — ticket #5 implements real auth)
                 .anyRequest().authenticated()
