@@ -1,0 +1,42 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/school_db
+    username: school
+    password: school123
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        format_sql: true
+        globally_quoted_identifiers: true
+        naming:
+          physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+
+server:
+  port: 8080
+  servlet:
+    context-path: /api/v1
+
+management:
+  server:
+    servlet:
+      context-path:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET:dev-secret-key-change-in-production}
+    expiration: ${APP_JWT_EXPIRATION:86400000}
+
+logging:
+  level:
+    com.schoolmanagement: info
+    org.springframework.security: info
