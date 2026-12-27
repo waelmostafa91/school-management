@@ -34,7 +34,10 @@ public class SecurityConfig {
                     "/swagger-ui.html",
                     "/actuator/health",
                     "/actuator/info",
-                    "/api/v1/auth/**"
+                    "/api/v1/auth/**",
+                    // Module 1 (Academic Setup) is public until auth & roles are implemented
+                    "/api/v1/academic-years",
+                    "/api/v1/academic-years/**"
                 ).permitAll()
                 // Everything else requires authentication (placeholder — ticket #5 implements real auth)
                 .anyRequest().authenticated()
