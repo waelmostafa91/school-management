@@ -198,14 +198,16 @@ class TermServiceTest {
     }
 
     @Test
-    void deleteRemovesTerm() {
+    void deleteSoftDeletesTermPreservingHistory() {
         UUID yearId = UUID.randomUUID();
         Term term = term("Term 1", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 1, yearId);
         when(termRepository.findById(term.getId())).thenReturn(Optional.of(term));
+        when(termRepository.save(term)).thenReturn(term);
 
         service.delete(term.getId());
 
-        verify(termRepository).delete(term);
+        assertThat(term.getDeletedAt()).isNotNull();
+        verify(termRepository).save(term);
     }
 
     @Test
@@ -216,7 +218,7 @@ class TermServiceTest {
         assertThatThrownBy(() -> service.delete(id))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        verify(termRepository, never()).delete(any());
+        verify(termRepository, never()).save(any());
     }
 
     private static TermRequest request(String name, LocalDate startDate, LocalDate endDate, int order) {
