@@ -19,7 +19,7 @@ import java.util.UUID;
  * {@link com.schoolmanagement.academic.entity.GradeLevel} and
  * {@link com.schoolmanagement.academic.entity.AcademicYear}. A class belongs to
  * exactly one grade level within exactly one academic year and may designate a
- * homeroom {@link com.schoolmanagement.common.entity.AuditableEntity}.
+ * homeroom {@code Teacher} (Module 2 / People — FK deferred).
  * <p>
  * Soft-delete is used ({@code deleted_at}) so enrolment history is preserved;
  * see {@link #markDeleted()}.

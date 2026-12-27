@@ -75,7 +75,11 @@ public class SchoolClassController {
     @GetMapping("/grade-levels/{id}/school-classes")
     @Operation(summary = "List classes of a grade level",
             description = "Returns all school classes belonging to the given grade level, ordered by name.")
-    @ApiResponse(responseCode = "200", description = "School classes returned")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "School classes returned"),
+            @ApiResponse(responseCode = "404", description = "Grade level not found",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
     public List<SchoolClassResponse> findAllByGradeLevel(
             @Parameter(description = "Grade level ID", required = true) @PathVariable UUID id) {
         return schoolClassService.findAllByGradeLevelId(id);
@@ -84,7 +88,11 @@ public class SchoolClassController {
     @GetMapping("/academic-years/{id}/school-classes")
     @Operation(summary = "List classes of an academic year",
             description = "Returns all school classes belonging to the given academic year, ordered by name.")
-    @ApiResponse(responseCode = "200", description = "School classes returned")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "School classes returned"),
+            @ApiResponse(responseCode = "404", description = "Academic year not found",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
     public List<SchoolClassResponse> findAllByAcademicYear(
             @Parameter(description = "Academic year ID", required = true) @PathVariable UUID id) {
         return schoolClassService.findAllByAcademicYearId(id);
