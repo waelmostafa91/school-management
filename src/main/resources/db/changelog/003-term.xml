@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="003-create-term" author="school-management">
+        <createTable tableName="term" remarks="Terms (Term 1/2/3) within an academic year">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_term" nullable="false"/>
+            </column>
+            <column name="academic_year_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="start_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="end_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="term_order" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <!-- A term belongs to exactly one academic year; RESTRICT deletes of the year while terms depend on it -->
+        <sql>
+            ALTER TABLE term
+                ADD CONSTRAINT fk_term_academic_year
+                FOREIGN KEY (academic_year_id) REFERENCES academic_year(id) ON DELETE RESTRICT;
+        </sql>
+
+        <!-- A term name is unique within its academic year -->
+        <sql>
+            ALTER TABLE term
+                ADD CONSTRAINT uq_term_year_name UNIQUE (academic_year_id, name);
+        </sql>
+
+        <!-- A term has exactly one of the three positions (Term 1, Term 2, Term 3) -->
+        <sql>
+            ALTER TABLE term
+                ADD CONSTRAINT chk_term_order_range CHECK (term_order BETWEEN 1 AND 3);
+        </sql>
+
+        <!-- A term cannot end before it starts -->
+        <sql>
+            ALTER TABLE term
+                ADD CONSTRAINT chk_term_dates CHECK (end_date > start_date);
+        </sql>
+
+        <rollback>
+            <dropTable tableName="term"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

@@ -38,6 +38,8 @@ public class SecurityConfig {
                     // Module 1 (Academic Setup) is public until auth & roles are implemented
                     "/api/v1/academic-years",
                     "/api/v1/academic-years/**",
+                    "/api/v1/terms",
+                    "/api/v1/terms/**",
                     "/api/v1/grade-levels",
                     "/api/v1/grade-levels/**"
                 ).permitAll()

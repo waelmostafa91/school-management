@@ -11,7 +11,6 @@
             <column name="code" value="KG1"/>
             <column name="name" value="KG1"/>
             <column name="level" value="1"/>
-            <column name="is_active" value="false"/>
             <column name="created_at" value="2026-08-01T00:00:00Z"/>
             <column name="updated_at" value="2026-08-01T00:00:00Z"/>
             <column name="created_by" value="system"/>
@@ -22,7 +21,6 @@
             <column name="code" value="KG2"/>
             <column name="name" value="KG2"/>
             <column name="level" value="2"/>
-            <column name="is_active" value="false"/>
             <column name="created_at" value="2026-08-01T00:00:00Z"/>
             <column name="updated_at" value="2026-08-01T00:00:00Z"/>
             <column name="created_by" value="system"/>
@@ -33,7 +31,6 @@
             <column name="code" value="G1"/>
             <column name="name" value="Grade 1"/>
             <column name="level" value="3"/>
-            <column name="is_active" value="false"/>
             <column name="created_at" value="2026-08-01T00:00:00Z"/>
             <column name="updated_at" value="2026-08-01T00:00:00Z"/>
             <column name="created_by" value="system"/>
@@ -44,7 +41,6 @@
             <column name="code" value="G2"/>
             <column name="name" value="Grade 2"/>
             <column name="level" value="4"/>
-            <column name="is_active" value="false"/>
             <column name="created_at" value="2026-08-01T00:00:00Z"/>
             <column name="updated_at" value="2026-08-01T00:00:00Z"/>
             <column name="created_by" value="system"/>
@@ -55,7 +51,6 @@
             <column name="code" value="G3"/>
             <column name="name" value="Grade 3"/>
             <column name="level" value="5"/>
-            <column name="is_active" value="false"/>
             <column name="created_at" value="2026-08-01T00:00:00Z"/>
             <column name="updated_at" value="2026-08-01T00:00:00Z"/>
             <column name="created_by" value="system"/>
@@ -66,7 +61,6 @@
             <column name="code" value="G4"/>
             <column name="name" value="Grade 4"/>
             <column name="level" value="6"/>
-            <column name="is_active" value="false"/>
             <column name="created_at" value="2026-08-01T00:00:00Z"/>
             <column name="updated_at" value="2026-08-01T00:00:00Z"/>
             <column name="created_by" value="system"/>
@@ -77,7 +71,6 @@
             <column name="code" value="G5"/>
             <column name="name" value="Grade 5"/>
             <column name="level" value="7"/>
-            <column name="is_active" value="false"/>
             <column name="created_at" value="2026-08-01T00:00:00Z"/>
             <column name="updated_at" value="2026-08-01T00:00:00Z"/>
             <column name="created_by" value="system"/>
@@ -88,7 +81,6 @@
             <column name="code" value="G6"/>
             <column name="name" value="Grade 6"/>
             <column name="level" value="8"/>
-            <column name="is_active" value="false"/>
             <column name="created_at" value="2026-08-01T00:00:00Z"/>
             <column name="updated_at" value="2026-08-01T00:00:00Z"/>
             <column name="created_by" value="system"/>
