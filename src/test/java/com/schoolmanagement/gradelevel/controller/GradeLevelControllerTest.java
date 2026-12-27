@@ -41,7 +41,7 @@ class GradeLevelControllerTest {
 
     @Test
     void createReturns201WithCreatedGradeLevel() throws Exception {
-        GradeLevelResponse response = response(UUID.randomUUID(), "KG1", "KG1", 1, false);
+        GradeLevelResponse response = response(UUID.randomUUID(), "KG1", "KG1", 1);
         when(gradeLevelService.create(any(GradeLevelRequest.class))).thenReturn(response);
 
         mockMvc.perform(post("/api/v1/grade-levels")
@@ -58,7 +58,6 @@ class GradeLevelControllerTest {
                 .andExpect(jsonPath("$.code").value("KG1"))
                 .andExpect(jsonPath("$.name").value("KG1"))
                 .andExpect(jsonPath("$.level").value(1))
-                .andExpect(jsonPath("$.isActive").value(false))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.updatedAt").exists());
     }
@@ -112,7 +111,7 @@ class GradeLevelControllerTest {
     void findAllReturnsGradeLevels() throws Exception {
         UUID id = UUID.randomUUID();
         when(gradeLevelService.findAll()).thenReturn(List.of(
-                response(id, "KG1", "KG1", 1, false)));
+                response(id, "KG1", "KG1", 1)));
 
         mockMvc.perform(get("/api/v1/grade-levels"))
                 .andExpect(status().isOk())
@@ -125,7 +124,7 @@ class GradeLevelControllerTest {
     void findByIdReturnsGradeLevel() throws Exception {
         UUID id = UUID.randomUUID();
         when(gradeLevelService.findById(id)).thenReturn(
-                response(id, "KG1", "KG1", 1, false));
+                response(id, "KG1", "KG1", 1));
 
         mockMvc.perform(get("/api/v1/grade-levels/{id}", id))
                 .andExpect(status().isOk())
@@ -161,7 +160,7 @@ class GradeLevelControllerTest {
     void updateReturnsUpdatedGradeLevel() throws Exception {
         UUID id = UUID.randomUUID();
         when(gradeLevelService.update(any(UUID.class), any(GradeLevelRequest.class)))
-                .thenReturn(response(id, "KG2", "Kindergarten 1", 1, false));
+                .thenReturn(response(id, "KG2", "Kindergarten 1", 1));
 
         mockMvc.perform(put("/api/v1/grade-levels/{id}", id)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -222,14 +221,12 @@ class GradeLevelControllerTest {
                 .andExpect(jsonPath("$.error").value("Not Found"));
     }
 
-    private static GradeLevelResponse response(UUID id, String code, String name, int level,
-                                               boolean active) {
+    private static GradeLevelResponse response(UUID id, String code, String name, int level) {
         return GradeLevelResponse.builder()
                 .id(id)
                 .code(code)
                 .name(name)
                 .level(level)
-                .active(active)
                 .createdAt(Instant.parse("2026-08-01T10:00:00Z"))
                 .updatedAt(Instant.parse("2026-08-01T10:00:00Z"))
                 .createdBy("system")
