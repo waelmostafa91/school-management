@@ -3,6 +3,7 @@ package com.schoolmanagement.gradelevel.controller;
 import com.schoolmanagement.gradelevel.dto.GradeLevelRequest;
 import com.schoolmanagement.gradelevel.dto.GradeLevelResponse;
 import com.schoolmanagement.gradelevel.service.GradeLevelService;
+import com.schoolmanagement.common.exception.BadRequestException;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -104,6 +105,48 @@ class GradeLevelControllerTest {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
                 .andExpect(jsonPath("$.message").value("Grade level already exists: KG1"))
+                .andExpect(jsonPath("$.path").value("/api/v1/grade-levels"));
+    }
+
+    @Test
+    void createReturns409EnvelopeWhenLevelAlreadyExists() throws Exception {
+        when(gradeLevelService.create(any(GradeLevelRequest.class)))
+                .thenThrow(new ConflictException("Grade level already exists: 1"));
+
+        mockMvc.perform(post("/api/v1/grade-levels")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "code": "KG1",
+                                  "name": "KG1",
+                                  "level": 1
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Grade level already exists: 1"))
+                .andExpect(jsonPath("$.path").value("/api/v1/grade-levels"));
+    }
+
+    @Test
+    void createReturns400EnvelopeWhenLevelIsNotSequential() throws Exception {
+        when(gradeLevelService.create(any(GradeLevelRequest.class)))
+                .thenThrow(new BadRequestException("Levels must be sequential, starting at 1"));
+
+        mockMvc.perform(post("/api/v1/grade-levels")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "code": "G3",
+                                  "name": "Grade 3",
+                                  "level": 3
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Levels must be sequential, starting at 1"))
                 .andExpect(jsonPath("$.path").value("/api/v1/grade-levels"));
     }
 
