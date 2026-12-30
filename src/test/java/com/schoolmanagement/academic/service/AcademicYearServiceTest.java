@@ -93,6 +93,35 @@ class AcademicYearServiceTest {
     }
 
     @Test
+    void createRejectsOverlappingDateRange() {
+        AcademicYearRequest request = request("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30));
+        when(repository.existsByName("2026-2027")).thenReturn(false);
+        when(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("overlaps");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createAcceptsNonOverlappingDateRange() {
+        AcademicYearRequest request = request("2027-2028", LocalDate.of(2027, 9, 1), LocalDate.of(2028, 6, 30));
+        when(repository.existsByName("2027-2028")).thenReturn(false);
+        when(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2027, 9, 1), LocalDate.of(2028, 6, 30))).thenReturn(false);
+        when(repository.save(any(AcademicYear.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AcademicYearResponse response = service.create(request);
+
+        assertThat(response.getName()).isEqualTo("2027-2028");
+        assertThat(response.isActive()).isFalse();
+        verify(repository).save(any(AcademicYear.class));
+    }
+
+    @Test
     void findAllReturnsMappedAcademicYears() {
         AcademicYear first = year("2025-2026", LocalDate.of(2025, 9, 1), LocalDate.of(2026, 6, 30), false);
         AcademicYear second = year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), true);
