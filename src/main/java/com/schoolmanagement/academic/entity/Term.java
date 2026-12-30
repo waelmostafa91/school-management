@@ -28,7 +28,10 @@ import java.util.UUID;
 @Entity
 @Table(
         name = "term",
-        uniqueConstraints = @UniqueConstraint(name = "uq_term_year_name", columnNames = {"academic_year_id", "name"})
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uq_term_year_name", columnNames = {"academic_year_id", "name"}),
+                @UniqueConstraint(name = "uq_term_year_order", columnNames = {"academic_year_id", "term_order"})
+        }
 )
 @SQLRestriction("deleted_at is null")
 public class Term extends AuditableEntity {

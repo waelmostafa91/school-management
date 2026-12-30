@@ -2,6 +2,7 @@ package com.schoolmanagement.academic.service;
 
 import com.schoolmanagement.academic.dto.TermRequest;
 import com.schoolmanagement.academic.dto.TermResponse;
+import com.schoolmanagement.academic.entity.AcademicYear;
 import com.schoolmanagement.academic.entity.Term;
 import com.schoolmanagement.academic.mapper.TermMapper;
 import com.schoolmanagement.academic.repository.AcademicYearRepository;
@@ -14,15 +15,19 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Term business logic. A term belongs to exactly one academic year and holds one
- * of the three positions ({@code order} 1, 2 or 3). Deleting a term is RESTRICT
- * while exams or attendance depend on it; the exam and attendance modules are
- * deferred (Modules 5 and 6), so their foreign keys to {@code term} will enforce
- * RESTRICT at the database level once they are implemented.
+ * Term business logic. A term belongs to exactly one academic year.
+ * <ul>
+ *   <li>A term's dates fall within its academic year's dates.</li>
+ *   <li>Terms within the same academic year do not overlap in dates.</li>
+ *   <li>Each term has a unique, sequential {@code order} starting at 1 within its academic year.</li>
+ *   <li>Term names are unique within an academic year.</li>
+ *   <li>The number and names of terms are configurable per year (no fixed limit on {@code order}).</li>
+ * </ul>
  */
 @Slf4j
 @Service
@@ -35,11 +40,17 @@ public class TermService {
 
     @Transactional
     public TermResponse create(UUID academicYearId, TermRequest request) {
-        validateAcademicYearExists(academicYearId);
         validateDateRange(request);
+        AcademicYear year = getAcademicYear(academicYearId);
+        validateDatesWithinYear(request, year);
+        validateOrder(academicYearId, request.getOrder(), null);
 
         if (termRepository.existsByNameAndAcademicYearId(request.getName(), academicYearId)) {
             throw new ConflictException("Term already exists in this academic year: " + request.getName());
+        }
+        if (termRepository.existsByAcademicYearIdAndEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                academicYearId, request.getStartDate(), request.getEndDate())) {
+            throw new BadRequestException("Term dates overlap with an existing term in this academic year");
         }
 
         Term entity = termMapper.toEntity(request);
@@ -65,11 +76,18 @@ public class TermService {
     @Transactional
     public TermResponse update(UUID id, TermRequest request) {
         Term term = getEntity(id);
+        AcademicYear year = getAcademicYear(term.getAcademicYearId());
         validateDateRange(request);
+        validateDatesWithinYear(request, year);
+        validateOrder(term.getAcademicYearId(), request.getOrder(), term);
 
         if (!term.getName().equals(request.getName())
                 && termRepository.existsByNameAndAcademicYearId(request.getName(), term.getAcademicYearId())) {
             throw new ConflictException("Term already exists in this academic year: " + request.getName());
+        }
+        if (termRepository.existsByAcademicYearIdAndIdNotAndEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                term.getAcademicYearId(), id, request.getStartDate(), request.getEndDate())) {
+            throw new BadRequestException("Term dates overlap with an existing term in this academic year");
         }
 
         term.setName(request.getName());
@@ -100,10 +118,9 @@ public class TermService {
                 .orElseThrow(() -> new ResourceNotFoundException("Term not found: " + id));
     }
 
-    private void validateAcademicYearExists(UUID academicYearId) {
-        if (!academicYearRepository.existsById(academicYearId)) {
-            throw new ResourceNotFoundException("Academic year not found: " + academicYearId);
-        }
+    private AcademicYear getAcademicYear(UUID academicYearId) {
+        return academicYearRepository.findById(academicYearId)
+                .orElseThrow(() -> new ResourceNotFoundException("Academic year not found: " + academicYearId));
     }
 
     private void validateDateRange(TermRequest request) {
@@ -111,6 +128,47 @@ public class TermService {
                 && request.getEndDate() != null
                 && !request.getEndDate().isAfter(request.getStartDate())) {
             throw new BadRequestException("End date must be after start date");
+        }
+    }
+
+    private void validateDatesWithinYear(TermRequest request, AcademicYear year) {
+        if (request.getStartDate().isBefore(year.getStartDate())
+                || request.getEndDate().isAfter(year.getEndDate())) {
+            throw new BadRequestException("Term dates must fall within academic year "
+                    + year.getName() + " (" + year.getStartDate() + " to " + year.getEndDate() + ")");
+        }
+    }
+
+    /**
+     * Validates the term {@code order} business rules within an academic year:
+     * <ul>
+     *   <li>order must be at least 1</li>
+     *   <li>order must be unique within the academic year</li>
+     *   <li>when creating, orders must be sequential starting at 1</li>
+     * </ul>
+     */
+    private void validateOrder(UUID academicYearId, Integer order, Term current) {
+        if (order == null || order < 1) {
+            throw new BadRequestException("Order must be at least 1");
+        }
+
+        boolean isNew = current == null;
+        boolean changing = !isNew && current.getOrder() != order;
+
+        if ((isNew || changing)
+                && termRepository.existsByAcademicYearIdAndOrder(academicYearId, order)) {
+            throw new ConflictException("Term order already exists in this academic year: " + order);
+        }
+
+        if (isNew) {
+            Integer maxOrder = termRepository.findByAcademicYearIdOrderByOrderAsc(academicYearId).stream()
+                    .map(Term::getOrder)
+                    .max(Comparator.naturalOrder())
+                    .orElse(0);
+            int expected = maxOrder == 0 ? 1 : maxOrder + 1;
+            if (order != expected) {
+                throw new BadRequestException("Term orders must be sequential, starting at 1");
+            }
         }
     }
 }
