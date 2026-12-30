@@ -9,23 +9,23 @@ The single primary school being managed by this system. One installation serves 
 _Avoid_: institution, campus, organisation
 
 **Academic Year**:
-A school year, for example `2026-2027`, within which students are enrolled and fees are assessed.
+A school year, for example `2026-2027`, within which students are enrolled and fees are assessed. At most one academic year is active at any time. Its start date precedes its end date, and no two academic years have overlapping date ranges.
 _Avoid_: school year, session
 
 **Term**:
-A subdivision of an **Academic Year** (for example Term 1, Term 2, Term 3) used to group exams, marks, and attendance.
+A subdivision of an **Academic Year** (for example Term 1, Term 2, Term 3) used to group exams, marks, and attendance. A term's dates fall within its academic year, terms within a year do not overlap, and each term has a unique, sequential `order` starting at 1. The number and names of terms are configurable per year.
 _Avoid_: semester, quarter
 
 **Grade Level**:
-One of KG1, KG2, Grade 1, Grade 2, Grade 3, Grade 4, Grade 5, or Grade 6. Defines which subjects and curriculum apply.
+One of KG1, KG2, Grade 1, Grade 2, Grade 3, Grade 4, Grade 5, or Grade 6 by default; an administrator may add or remove grade levels, so the set is configurable rather than fixed. Each grade level has a unique, sequential `level` starting at 1 that defines progression order. Defines which subjects and curriculum apply.
 _Avoid_: class, year group, standard
 
 **Class**:
-A specific section within a **Grade Level** for an **Academic Year** (for example `Grade 1-A`). A **Class** has one homeroom **Teacher** and many **Student**s.
+A specific section within a **Grade Level** for an **Academic Year** (for example `Grade 1-A`). A **Class** has one homeroom **Teacher** and many **Student**s. A class belongs to exactly one academic year and is recreated for each year. Its name follows a grade-level-plus-section pattern. A class has a capacity that limits how many students may enrol in it.
 _Avoid_: grade, stream, section
 
 **Student**:
-A child enrolled in a **Class** for an **Academic Year**.
+A child enrolled in a **Class** for an **Academic Year**. A student has at most one active enrolment in a given academic year.
 _Avoid_: pupil, learner, enrollee
 
 **Parent / Guardian**:
@@ -57,7 +57,7 @@ An assessment of a **Subject** for a **Class** within a **Term**, for which **Ma
 _Avoid*: test, assessment
 
 **Enrolment**:
-A record that a **Student** is enrolled in a **Class** for an **Academic Year**.
+A record that a **Student** is enrolled in a **Class** for an **Academic Year**. Enrolment is rejected if the class is at capacity or soft-deleted; a class or academic year with enrolments cannot be deleted until its enrolments are removed.
 _Avoid*: registration, sign-up
 
 **Mark**:
