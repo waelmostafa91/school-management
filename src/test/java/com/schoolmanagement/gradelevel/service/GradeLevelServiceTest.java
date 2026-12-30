@@ -5,6 +5,7 @@ import com.schoolmanagement.gradelevel.dto.GradeLevelResponse;
 import com.schoolmanagement.gradelevel.entity.GradeLevel;
 import com.schoolmanagement.gradelevel.mapper.GradeLevelMapper;
 import com.schoolmanagement.gradelevel.repository.GradeLevelRepository;
+import com.schoolmanagement.common.exception.BadRequestException;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,6 +76,67 @@ class GradeLevelServiceTest {
                 .hasMessageContaining("KG1");
 
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsDuplicateLevel() {
+        GradeLevelRequest request = request("KG1", "KG1", 1);
+        when(repository.existsByLevel(1)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("level");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createRequiresLevelOneWhenNoLevelsExist() {
+        GradeLevelRequest request = request("KG1", "KG1", 2);
+        when(repository.existsByLevel(2)).thenReturn(false);
+        when(repository.findAll()).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("sequential");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsGapInSequence() {
+        GradeLevel existing = level("KG1", "KG1", 1);
+        GradeLevelRequest request = request("G2", "Grade 2", 3);
+        when(repository.existsByLevel(3)).thenReturn(false);
+        when(repository.findAll()).thenReturn(List.of(existing));
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("sequential");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createAcceptsSequentialLevelsStartingAtOne() {
+        GradeLevelRequest first = request("KG1", "KG1", 1);
+        when(repository.existsByCode("KG1")).thenReturn(false);
+        when(repository.existsByLevel(1)).thenReturn(false);
+        when(repository.findAll()).thenReturn(List.of());
+        when(repository.save(any(GradeLevel.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.create(first);
+
+        GradeLevelRequest second = request("G2", "Grade 2", 2);
+        GradeLevel savedFirst = level("KG1", "KG1", 1);
+        when(repository.existsByCode("G2")).thenReturn(false);
+        when(repository.existsByLevel(2)).thenReturn(false);
+        when(repository.findAll()).thenReturn(List.of(savedFirst));
+        when(repository.save(any(GradeLevel.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        GradeLevelResponse response = service.create(second);
+
+        assertThat(response.getLevel()).isEqualTo(2);
     }
 
     @Test
