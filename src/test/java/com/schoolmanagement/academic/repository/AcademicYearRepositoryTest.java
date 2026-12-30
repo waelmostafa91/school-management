@@ -133,6 +133,40 @@ class AcademicYearRepositoryTest {
     }
 
     @Test
+    void overlapQueryFindsOverlappingDateRange() {
+        repository.saveAndFlush(year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false));
+
+        assertThat(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2026, 10, 1), LocalDate.of(2027, 5, 1))).isTrue(); // fully inside
+        assertThat(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2026, 8, 1), LocalDate.of(2026, 9, 15))).isTrue(); // overlaps at start
+        assertThat(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2027, 6, 15), LocalDate.of(2027, 8, 1))).isTrue(); // overlaps at end
+    }
+
+    @Test
+    void overlapQueryDoesNotFindNonOverlappingDateRange() {
+        repository.saveAndFlush(year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false));
+
+        assertThat(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2025, 9, 1), LocalDate.of(2026, 6, 30))).isFalse(); // ends before start
+        assertThat(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2027, 7, 1), LocalDate.of(2028, 6, 30))).isFalse(); // starts after end
+    }
+
+    @Test
+    void overlapQueryExcludesSoftDeletedYear() {
+        AcademicYear saved = repository.saveAndFlush(
+                year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), true));
+        saved.markDeleted();
+        repository.saveAndFlush(saved);
+        entityManager.clear();
+
+        assertThat(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2026, 10, 1), LocalDate.of(2027, 5, 1))).isFalse();
+    }
+
+    @Test
     void softDeletedYearIsHiddenFromQueries() {
         AcademicYear saved = repository.saveAndFlush(
                 year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), true));

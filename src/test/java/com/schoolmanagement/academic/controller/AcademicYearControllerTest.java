@@ -109,6 +109,28 @@ class AcademicYearControllerTest {
     }
 
     @Test
+    void createReturns400EnvelopeWhenDateRangesOverlap() throws Exception {
+        when(academicYearService.create(any(AcademicYearRequest.class)))
+                .thenThrow(new com.schoolmanagement.common.exception.BadRequestException(
+                        "Date range overlaps with an existing academic year"));
+
+        mockMvc.perform(post("/api/v1/academic-years")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "2026-2027",
+                                  "startDate": "2026-09-01",
+                                  "endDate": "2027-06-30"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Date range overlaps with an existing academic year"))
+                .andExpect(jsonPath("$.path").value("/api/v1/academic-years"));
+    }
+
+    @Test
     void createReturns400EnvelopeForMalformedJson() throws Exception {
         mockMvc.perform(post("/api/v1/academic-years")
                         .contentType(MediaType.APPLICATION_JSON)
