@@ -31,6 +31,10 @@ public class AcademicYearService {
         if (academicYearRepository.existsByName(request.getName())) {
             throw new ConflictException("Academic year already exists: " + request.getName());
         }
+        if (academicYearRepository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                request.getStartDate(), request.getEndDate())) {
+            throw new BadRequestException("Date range overlaps with an existing academic year");
+        }
 
         AcademicYear entity = academicYearMapper.toEntity(request);
         entity.setActive(false);
