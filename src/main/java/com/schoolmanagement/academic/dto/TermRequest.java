@@ -1,7 +1,5 @@
 package com.schoolmanagement.academic.dto;
 
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -32,7 +30,5 @@ public class TermRequest {
     private LocalDate endDate;
 
     @NotNull(message = "Order is required")
-    @Min(value = 1, message = "Order must be between 1 and 3")
-    @Max(value = 3, message = "Order must be between 1 and 3")
     private Integer order;
 }

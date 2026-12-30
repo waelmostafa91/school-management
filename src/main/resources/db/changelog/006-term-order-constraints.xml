@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="006-term-order-constraints" author="school-management">
+        <!-- Remove the hard-coded limit of three terms per year so the number of terms is configurable per year. -->
+        <sql>
+            ALTER TABLE term DROP CONSTRAINT chk_term_order_range;
+        </sql>
+
+        <!-- A term order is unique within its academic year. -->
+        <sql>
+            ALTER TABLE term ADD CONSTRAINT uq_term_year_order UNIQUE (academic_year_id, term_order);
+        </sql>
+
+        <rollback>
+            <sql>
+                ALTER TABLE term DROP CONSTRAINT uq_term_year_order;
+            </sql>
+            <sql>
+                ALTER TABLE term ADD CONSTRAINT chk_term_order_range CHECK (term_order BETWEEN 1 AND 3);
+            </sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
