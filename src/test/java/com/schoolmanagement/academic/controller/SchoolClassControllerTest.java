@@ -325,6 +325,21 @@ class SchoolClassControllerTest {
                 .andExpect(jsonPath("$.message").value("School class not found: " + id));
     }
 
+    @Test
+    void deleteReturns409EnvelopeWhenClassHasEnrolments() throws Exception {
+        UUID id = UUID.randomUUID();
+        doThrow(new ConflictException("Cannot delete school class Grade 1-A because students are enrolled in it"))
+                .when(schoolClassService)
+                .delete(id);
+
+        mockMvc.perform(delete("/api/v1/school-classes/{id}", id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message")
+                        .value("Cannot delete school class Grade 1-A because students are enrolled in it"));
+    }
+
     private static SchoolClassResponse response(UUID id, UUID gradeLevelId, UUID academicYearId,
                                                 String name, int capacity) {
         return SchoolClassResponse.builder()

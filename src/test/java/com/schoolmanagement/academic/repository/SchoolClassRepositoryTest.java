@@ -4,6 +4,8 @@ import com.schoolmanagement.academic.entity.AcademicYear;
 import com.schoolmanagement.academic.entity.SchoolClass;
 import com.schoolmanagement.gradelevel.entity.GradeLevel;
 import com.schoolmanagement.gradelevel.repository.GradeLevelRepository;
+import com.schoolmanagement.people.entity.Teacher;
+import com.schoolmanagement.people.repository.TeacherRepository;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,9 @@ class SchoolClassRepositoryTest {
 
     @Autowired
     private AcademicYearRepository academicYearRepository;
+
+    @Autowired
+    private TeacherRepository teacherRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -125,6 +130,32 @@ class SchoolClassRepositoryTest {
     }
 
     @Test
+    void enforcesHomeroomTeacherForeignKeyRestrict() {
+        GradeLevel gradeLevel = gradeLevelRepository.saveAndFlush(gradeLevel("TX1", "Test Grade 1", 10));
+        AcademicYear year = academicYearRepository.saveAndFlush(
+                academicYear("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false));
+
+        // Nonexistent teacher id: DB FK RESTRICT must reject the insert.
+        assertThatThrownBy(() -> repository.saveAndFlush(
+                schoolClass("Grade 1-A", gradeLevel.getId(), year.getId(), UUID.randomUUID(), 30)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void savesClassWithHomeroomTeacherWhenTeacherExists() {
+        GradeLevel gradeLevel = gradeLevelRepository.saveAndFlush(gradeLevel("TX1", "Test Grade 1", 10));
+        AcademicYear year = academicYearRepository.saveAndFlush(
+                academicYear("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false));
+        Teacher teacher = teacherRepository.saveAndFlush(teacher("T1"));
+
+        SchoolClass saved = repository.saveAndFlush(
+                schoolClass("Grade 1-A", gradeLevel.getId(), year.getId(), teacher.getId(), 30));
+
+        assertThat(saved.getId()).isNotNull();
+        assertThat(saved.getHomeroomTeacherId()).isEqualTo(teacher.getId());
+    }
+
+    @Test
     void enforcesCapacityCheck() {
         GradeLevel gradeLevel = gradeLevelRepository.saveAndFlush(gradeLevel("TX1", "Test Grade 1", 10));
         AcademicYear year = academicYearRepository.saveAndFlush(
@@ -203,11 +234,23 @@ class SchoolClassRepositoryTest {
                 .build();
     }
 
+    private static Teacher teacher(String employeeId) {
+        return Teacher.builder()
+                .employeeId(employeeId)
+                .build();
+    }
+
     private static SchoolClass schoolClass(String name, UUID gradeLevelId, UUID academicYearId, int capacity) {
+        return schoolClass(name, gradeLevelId, academicYearId, null, capacity);
+    }
+
+    private static SchoolClass schoolClass(String name, UUID gradeLevelId, UUID academicYearId,
+                                           UUID homeroomTeacherId, int capacity) {
         return SchoolClass.builder()
                 .name(name)
                 .gradeLevelId(gradeLevelId)
                 .academicYearId(academicYearId)
+                .homeroomTeacherId(homeroomTeacherId)
                 .capacity(capacity)
                 .build();
     }

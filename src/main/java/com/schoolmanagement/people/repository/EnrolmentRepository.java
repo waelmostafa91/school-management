@@ -13,6 +13,8 @@ public interface EnrolmentRepository extends JpaRepository<Enrolment, UUID> {
 
     List<Enrolment> findByClassId(UUID classId);
 
+    boolean existsByClassId(UUID classId);
+
     List<Enrolment> findByAcademicYearId(UUID academicYearId);
 
     Optional<Enrolment> findByStudentIdAndClassIdAndAcademicYearId(
