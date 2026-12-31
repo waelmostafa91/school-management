@@ -1,0 +1,111 @@
+package com.schoolmanagement.timetable.service;
+
+import com.schoolmanagement.academic.repository.AcademicYearRepository;
+import com.schoolmanagement.academic.repository.SchoolClassRepository;
+import com.schoolmanagement.common.exception.ConflictException;
+import com.schoolmanagement.common.exception.ResourceNotFoundException;
+import com.schoolmanagement.people.repository.TeacherRepository;
+import com.schoolmanagement.subject.repository.SubjectRepository;
+import com.schoolmanagement.timetable.dto.TimetableEntryRequest;
+import com.schoolmanagement.timetable.dto.TimetableEntryResponse;
+import com.schoolmanagement.timetable.entity.TimetableEntry;
+import com.schoolmanagement.timetable.mapper.TimetableEntryMapper;
+import com.schoolmanagement.teaching.repository.TeacherLessonAssignmentRepository;
+import com.schoolmanagement.timetable.repository.TimetableEntryRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+/**
+ * Schedules lessons onto a class timetable within an academic year.
+ * <p>
+ * Validates that the referenced class, academic year and teacher lesson
+ * assignment exist and are consistent with each other, then performs clash
+ * checks (class slot and teacher slot) before persisting.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class TimetableEntryService {
+
+    private final TimetableEntryRepository timetableEntryRepository;
+    private final TimetableEntryMapper timetableEntryMapper;
+    private final TeacherLessonAssignmentRepository assignmentRepository;
+    private final SchoolClassRepository schoolClassRepository;
+    private final AcademicYearRepository academicYearRepository;
+    private final TeacherRepository teacherRepository;
+    private final SubjectRepository subjectRepository;
+
+    @Transactional
+    public TimetableEntryResponse create(TimetableEntryRequest request) {
+        // 1. The referenced teacher lesson assignment must exist and not be soft-deleted.
+        var assignment = assignmentRepository.findById(request.getTeacherLessonAssignmentId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Teacher lesson assignment not found: " + request.getTeacherLessonAssignmentId()));
+
+        // 2. The referenced class, academic year and teacher must exist and not be soft-deleted.
+        var schoolClass = schoolClassRepository.findById(request.getSchoolClassId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "School class not found: " + request.getSchoolClassId()));
+        var academicYear = academicYearRepository.findById(request.getAcademicYearId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Academic year not found: " + request.getAcademicYearId()));
+        var teacher = teacherRepository.findById(assignment.getTeacherId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Teacher not found: " + assignment.getTeacherId()));
+
+        // 3. The request's class, year and (derived) teacher must match the assignment.
+        if (!assignment.getSchoolClassId().equals(request.getSchoolClassId())) {
+            throw new ConflictException(
+                    "Class " + request.getSchoolClassId()
+                            + " does not match the class of teacher lesson assignment "
+                            + request.getTeacherLessonAssignmentId());
+        }
+        if (!assignment.getAcademicYearId().equals(request.getAcademicYearId())) {
+            throw new ConflictException(
+                    "Academic year " + request.getAcademicYearId()
+                            + " does not match the academic year of teacher lesson assignment "
+                            + request.getTeacherLessonAssignmentId());
+        }
+        // The teacher is derived from the assignment, so it is consistent by construction.
+
+        UUID teacherId = assignment.getTeacherId();
+
+        // 4. Clash checks: no double-booking of the class or teacher in the same slot.
+        if (timetableEntryRepository.existsBySchoolClassIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
+                request.getSchoolClassId(), request.getAcademicYearId(),
+                request.getDayOfWeek(), request.getPeriodNumber())) {
+            throw new ConflictException(
+                    "Class " + request.getSchoolClassId()
+                            + " already has a lesson in academic year " + request.getAcademicYearId()
+                            + " on day " + request.getDayOfWeek() + " period " + request.getPeriodNumber());
+        }
+        if (timetableEntryRepository.existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
+                teacherId, request.getAcademicYearId(),
+                request.getDayOfWeek(), request.getPeriodNumber())) {
+            throw new ConflictException(
+                    "Teacher " + teacherId
+                            + " already has a lesson in academic year " + request.getAcademicYearId()
+                            + " on day " + request.getDayOfWeek() + " period " + request.getPeriodNumber());
+        }
+
+        // 5. Persist: denormalise teacherId onto the entry from the assignment.
+        TimetableEntry entity = timetableEntryMapper.toEntity(request);
+        entity.setTeacherId(teacherId);
+        TimetableEntry saved = timetableEntryRepository.save(entity);
+        log.info("Created timetable entry {} on day {} period {}", saved.getId(),
+                saved.getDayOfWeek(), saved.getPeriodNumber());
+
+        // 6. Enrich the response with subject details from the assignment.
+        var subject = subjectRepository.findById(assignment.getSubjectId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Subject not found: " + assignment.getSubjectId()));
+        TimetableEntryResponse response = timetableEntryMapper.toResponse(saved);
+        response.setSubjectId(subject.getId());
+        response.setSubjectName(subject.getName());
+        return response;
+    }
+}

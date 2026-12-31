@@ -8,4 +8,18 @@ import java.util.UUID;
 public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, UUID> {
 
     boolean existsByTeacherLessonAssignmentId(UUID teacherLessonAssignmentId);
+
+    /**
+     * Returns true when a non-soft-deleted timetable entry already occupies the given
+     * class slot (same class, academic year, day and period).
+     */
+    boolean existsBySchoolClassIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
+            UUID schoolClassId, UUID academicYearId, int dayOfWeek, int periodNumber);
+
+    /**
+     * Returns true when a non-soft-deleted timetable entry already occupies the given
+     * teacher slot (same teacher, academic year, day and period).
+     */
+    boolean existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
+            UUID teacherId, UUID academicYearId, int dayOfWeek, int periodNumber);
 }

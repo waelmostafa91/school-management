@@ -52,7 +52,7 @@ public class Subject extends AuditableEntity {
     private Set<GradeLevel> gradeLevels = new HashSet<>();
 
     public Subject(UUID id, String code, String name) {
-        this.id = id;
+        setId(id);
         this.code = code;
         this.name = name;
     }
