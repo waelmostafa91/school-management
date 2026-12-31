@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <changeSet id="008-create-timetable-entry" author="school-management">
+        <createTable tableName="timetable_entry"
+                     remarks="Timetable slots mapping a class x dayOfWeek x periodNumber cell to a scheduled lesson (teacher lesson assignment) within an academic year">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_timetable_entry" nullable="false"/>
+            </column>
+            <column name="school_class_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="academic_year_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="teacher_lesson_assignment_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="teacher_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="day_of_week" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="period_number" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <!-- A timetable entry references an existing teacher lesson assignment (Module 3). -->
+        <sql>
+            ALTER TABLE timetable_entry
+                ADD CONSTRAINT fk_timetable_entry_teacher_lesson_assignment
+                FOREIGN KEY (teacher_lesson_assignment_id) REFERENCES teacher_lesson_assignment(id) ON DELETE RESTRICT;
+        </sql>
+
+        <!-- A class cannot have two lessons in one period within an academic year. -->
+        <sql>
+            ALTER TABLE timetable_entry
+                ADD CONSTRAINT uq_timetable_entry_class_slot
+                UNIQUE (school_class_id, academic_year_id, day_of_week, period_number);
+        </sql>
+
+        <!-- A teacher cannot be double-booked in one period within an academic year. -->
+        <sql>
+            ALTER TABLE timetable_entry
+                ADD CONSTRAINT uq_timetable_entry_teacher_slot
+                UNIQUE (teacher_id, academic_year_id, day_of_week, period_number);
+        </sql>
+
+        <!-- Indexes supporting clash queries and timetable views. -->
+        <createIndex indexName="ix_timetable_entry_teacher_id" tableName="timetable_entry" columnNames="teacher_id"/>
+        <createIndex indexName="ix_timetable_entry_school_class_id" tableName="timetable_entry"
+                     columnNames="school_class_id"/>
+
+        <rollback>
+            <dropTable tableName="timetable_entry"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
