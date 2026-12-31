@@ -214,13 +214,15 @@ class GradeLevelServiceTest {
     }
 
     @Test
-    void deleteRemovesGradeLevel() {
+    void deleteSoftDeletesGradeLevelPreservingHistory() {
         GradeLevel entity = level("KG1", "KG1", 1);
         when(repository.findById(entity.getId())).thenReturn(Optional.of(entity));
+        when(repository.save(entity)).thenReturn(entity);
 
         service.delete(entity.getId());
 
-        verify(repository).delete(entity);
+        assertThat(entity.getDeletedAt()).isNotNull();
+        verify(repository).save(entity);
     }
 
     @Test
@@ -231,7 +233,7 @@ class GradeLevelServiceTest {
         assertThatThrownBy(() -> service.delete(id))
                 .isInstanceOf(ResourceNotFoundException.class);
 
-        verify(repository, never()).delete(any());
+        verify(repository, never()).save(any());
     }
 
     private static GradeLevelRequest request(String code, String name, int level) {

@@ -6,6 +6,7 @@ import com.schoolmanagement.academic.entity.SchoolClass;
 import com.schoolmanagement.academic.mapper.SchoolClassMapper;
 import com.schoolmanagement.academic.repository.AcademicYearRepository;
 import com.schoolmanagement.academic.repository.SchoolClassRepository;
+import com.schoolmanagement.common.exception.BadRequestException;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
 import com.schoolmanagement.gradelevel.repository.GradeLevelRepository;
@@ -211,21 +212,21 @@ class SchoolClassServiceTest {
         UUID yearId = UUID.randomUUID();
         UUID teacherId = UUID.randomUUID();
         SchoolClass schoolClass = schoolClass("Grade 1-A", gradeLevelId, yearId, 30);
-        SchoolClassRequest request = request("Grade 1-A (updated)", gradeLevelId, yearId, teacherId, 35);
+        SchoolClassRequest request = request("Grade 1-B", gradeLevelId, yearId, teacherId, 35);
         when(schoolClassRepository.findById(schoolClass.getId())).thenReturn(Optional.of(schoolClass));
         when(gradeLevelRepository.existsById(gradeLevelId)).thenReturn(true);
         when(academicYearRepository.existsById(yearId)).thenReturn(true);
         when(teacherRepository.existsById(teacherId)).thenReturn(true);
-        when(schoolClassRepository.existsByNameAndGradeLevelIdAndAcademicYearId("Grade 1-A (updated)", gradeLevelId, yearId))
+        when(schoolClassRepository.existsByNameAndGradeLevelIdAndAcademicYearId("Grade 1-B", gradeLevelId, yearId))
                 .thenReturn(false);
         when(schoolClassRepository.save(schoolClass)).thenReturn(schoolClass);
 
         SchoolClassResponse result = service.update(schoolClass.getId(), request);
 
-        assertThat(schoolClass.getName()).isEqualTo("Grade 1-A (updated)");
+        assertThat(schoolClass.getName()).isEqualTo("Grade 1-B");
         assertThat(schoolClass.getHomeroomTeacherId()).isEqualTo(teacherId);
         assertThat(schoolClass.getCapacity()).isEqualTo(35);
-        assertThat(result.getName()).isEqualTo("Grade 1-A (updated)");
+        assertThat(result.getName()).isEqualTo("Grade 1-B");
         assertThat(result.getHomeroomTeacherId()).isEqualTo(teacherId);
         assertThat(result.getCapacity()).isEqualTo(35);
     }
@@ -348,6 +349,34 @@ class SchoolClassServiceTest {
 
         assertThat(schoolClass.getDeletedAt()).isNotNull();
         verify(schoolClassRepository).save(schoolClass);
+    }
+
+    @Test
+    void createRejectsInvalidClassNamePattern() {
+        UUID gradeLevelId = UUID.randomUUID();
+        UUID yearId = UUID.randomUUID();
+        SchoolClassRequest request = request("Not a class name", gradeLevelId, yearId, null, 30);
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("pattern");
+
+        verify(schoolClassRepository, never()).save(any());
+    }
+
+    @Test
+    void updateRejectsInvalidClassNamePattern() {
+        UUID gradeLevelId = UUID.randomUUID();
+        UUID yearId = UUID.randomUUID();
+        SchoolClass schoolClass = schoolClass("Grade 1-A", gradeLevelId, yearId, 30);
+        SchoolClassRequest request = request("Not a class name", gradeLevelId, yearId, null, 30);
+        when(schoolClassRepository.findById(schoolClass.getId())).thenReturn(Optional.of(schoolClass));
+
+        assertThatThrownBy(() -> service.update(schoolClass.getId(), request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("pattern");
+
+        verify(schoolClassRepository, never()).save(any());
     }
 
     private static SchoolClassRequest request(String name, UUID gradeLevelId, UUID academicYearId,

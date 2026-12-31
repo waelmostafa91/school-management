@@ -75,8 +75,9 @@ public class GradeLevelService {
     @Transactional
     public void delete(UUID id) {
         GradeLevel entity = getEntity(id);
-        gradeLevelRepository.delete(entity);
-        log.info("Deleted grade level {} with id {}", entity.getCode(), entity.getId());
+        entity.markDeleted();
+        gradeLevelRepository.save(entity);
+        log.info("Deleted (soft) grade level {} with id {}", entity.getCode(), entity.getId());
     }
 
     private GradeLevel getEntity(UUID id) {

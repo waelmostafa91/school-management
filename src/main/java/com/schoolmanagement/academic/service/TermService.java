@@ -144,7 +144,7 @@ public class TermService {
      * <ul>
      *   <li>order must be at least 1</li>
      *   <li>order must be unique within the academic year</li>
-     *   <li>when creating, orders must be sequential starting at 1</li>
+     *   <li>when creating or changing a term's order, orders must be sequential starting at 1</li>
      * </ul>
      */
     private void validateOrder(UUID academicYearId, Integer order, Term current) {
@@ -160,7 +160,7 @@ public class TermService {
             throw new ConflictException("Term order already exists in this academic year: " + order);
         }
 
-        if (isNew) {
+        if (isNew || changing) {
             Integer maxOrder = termRepository.findByAcademicYearIdOrderByOrderAsc(academicYearId).stream()
                     .map(Term::getOrder)
                     .max(Comparator.naturalOrder())
