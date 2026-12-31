@@ -5,26 +5,30 @@ import com.schoolmanagement.academic.repository.SchoolClassRepository;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
 import com.schoolmanagement.people.repository.TeacherRepository;
+import com.schoolmanagement.subject.entity.Subject;
 import com.schoolmanagement.subject.repository.SubjectRepository;
 import com.schoolmanagement.timetable.dto.TimetableEntryRequest;
 import com.schoolmanagement.timetable.dto.TimetableEntryResponse;
 import com.schoolmanagement.timetable.entity.TimetableEntry;
 import com.schoolmanagement.timetable.mapper.TimetableEntryMapper;
-import com.schoolmanagement.teaching.repository.TeacherLessonAssignmentRepository;
 import com.schoolmanagement.timetable.repository.TimetableEntryRepository;
+import com.schoolmanagement.teaching.entity.TeacherLessonAssignment;
+import com.schoolmanagement.teaching.repository.TeacherLessonAssignmentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
- * Schedules lessons onto a class timetable within an academic year.
+ * Business logic for timetable entries.
  * <p>
- * Validates that the referenced class, academic year and teacher lesson
- * assignment exist and are consistent with each other, then performs clash
- * checks (class slot and teacher slot) before persisting.
+ * Schedules lessons onto a class timetable within an academic year, validates
+ * that the referenced class, academic year and teacher lesson assignment exist
+ * and are consistent with each other, then performs clash checks (class slot
+ * and teacher slot) before persisting. Also provides class timetable views.
  */
 @Slf4j
 @Service
@@ -39,6 +43,14 @@ public class TimetableEntryService {
     private final TeacherRepository teacherRepository;
     private final SubjectRepository subjectRepository;
 
+    /**
+     * Creates a timetable entry for the given request.
+     * <p>
+     * Validates the referenced assignment exists and is not soft-deleted,
+     * validates class/year/teacher consistency with the assignment, checks
+     * for class and teacher double-booking, denormalises teacherId onto the
+     * entry, and enriches the response with subject details.
+     */
     @Transactional
     public TimetableEntryResponse create(TimetableEntryRequest request) {
         // 1. The referenced teacher lesson assignment must exist and not be soft-deleted.
@@ -107,5 +119,52 @@ public class TimetableEntryService {
         response.setSubjectId(subject.getId());
         response.setSubjectName(subject.getName());
         return response;
+    }
+
+    /**
+     * Returns all timetable entries for the given class, optionally filtered by
+     * academic year. Each entry is enriched with {@code subjectId} and
+     * {@code subjectName} from the referenced teacher lesson assignment.
+     *
+     * @throws ResourceNotFoundException when the class does not exist
+     */
+    @Transactional(readOnly = true)
+    public List<TimetableEntryResponse> findByClassId(UUID classId, UUID academicYearId) {
+        validateClassExists(classId);
+
+        List<TimetableEntry> entries;
+        if (academicYearId != null) {
+            entries = timetableEntryRepository.findBySchoolClassIdAndAcademicYearId(classId, academicYearId);
+        } else {
+            entries = timetableEntryRepository.findBySchoolClassId(classId);
+        }
+
+        return entries.stream()
+                .map(this::toResponseWithSubject)
+                .toList();
+    }
+
+    private TimetableEntryResponse toResponseWithSubject(TimetableEntry entry) {
+        TimetableEntryResponse response = timetableEntryMapper.toResponse(entry);
+
+        TeacherLessonAssignment assignment = assignmentRepository.findById(
+                        entry.getTeacherLessonAssignmentId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Teacher lesson assignment not found: " + entry.getTeacherLessonAssignmentId()));
+        UUID subjectId = assignment.getSubjectId();
+
+        String subjectName = subjectRepository.findById(subjectId)
+                .map(Subject::getName)
+                .orElse(null);
+
+        response.setSubjectId(subjectId);
+        response.setSubjectName(subjectName);
+        return response;
+    }
+
+    private void validateClassExists(UUID classId) {
+        if (!schoolClassRepository.existsById(classId)) {
+            throw new ResourceNotFoundException("Class not found: " + classId);
+        }
     }
 }
