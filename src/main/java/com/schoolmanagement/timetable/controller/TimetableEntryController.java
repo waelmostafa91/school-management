@@ -32,12 +32,13 @@ import java.util.UUID;
  * <ul>
  *   <li>{@code POST /api/v1/timetable-entries} — schedule a lesson</li>
  *   <li>{@code GET /api/v1/timetables/classes/{classId}} — timetable entries for a class</li>
+ *   <li>{@code GET /api/v1/timetables/teachers/{teacherId}} — timetable entries for a teacher</li>
  * </ul>
  */
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
-@Tag(name = "Timetable", description = "Manage timetable entries and view class timetables")
+@Tag(name = "Timetable", description = "Manage timetable entries and view class and teacher timetables")
 public class TimetableEntryController {
 
     private final TimetableEntryService timetableEntryService;
@@ -76,5 +77,21 @@ public class TimetableEntryController {
             @Parameter(description = "Class ID", required = true) @PathVariable UUID classId,
             @Parameter(description = "Academic Year ID (optional filter)") @RequestParam(required = false) UUID academicYearId) {
         return timetableEntryService.findByClassId(classId, academicYearId);
+    }
+
+    @GetMapping("/timetables/teachers/{teacherId}")
+    @Operation(summary = "Get a teacher's timetable",
+            description = "Returns all non-soft-deleted timetable entries where the given teacher " +
+                    "teaches, each carrying dayOfWeek and periodNumber, optionally filtered by " +
+                    "an Academic Year.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Timetable entries returned"),
+            @ApiResponse(responseCode = "404", description = "Teacher not found",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public List<TimetableEntryResponse> getTeacherTimetable(
+            @Parameter(description = "Teacher ID", required = true) @PathVariable UUID teacherId,
+            @Parameter(description = "Academic Year ID (optional filter)") @RequestParam(required = false) UUID academicYearId) {
+        return timetableEntryService.getTeacherTimetable(teacherId, academicYearId);
     }
 }

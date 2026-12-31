@@ -28,7 +28,8 @@ import java.util.UUID;
  * Schedules lessons onto a class timetable within an academic year, validates
  * that the referenced class, academic year and teacher lesson assignment exist
  * and are consistent with each other, then performs clash checks (class slot
- * and teacher slot) before persisting. Also provides class timetable views.
+ * and teacher slot) before persisting. Also provides class and teacher
+ * timetable views.
  */
 @Slf4j
 @Service
@@ -144,6 +145,26 @@ public class TimetableEntryService {
                 .toList();
     }
 
+    /**
+     * Returns all timetable entries where the given teacher teaches, optionally
+     * filtered by academic year. Each entry is enriched with {@code subjectId}
+     * and {@code subjectName} from the referenced teacher lesson assignment.
+     *
+     * @throws ResourceNotFoundException when the teacher does not exist
+     */
+    @Transactional(readOnly = true)
+    public List<TimetableEntryResponse> getTeacherTimetable(UUID teacherId, UUID academicYearId) {
+        validateTeacherExists(teacherId);
+
+        List<TimetableEntry> entries = academicYearId != null
+                ? timetableEntryRepository.findByTeacherIdAndAcademicYearId(teacherId, academicYearId)
+                : timetableEntryRepository.findByTeacherId(teacherId);
+
+        return entries.stream()
+                .map(this::toResponseWithSubject)
+                .toList();
+    }
+
     private TimetableEntryResponse toResponseWithSubject(TimetableEntry entry) {
         TimetableEntryResponse response = timetableEntryMapper.toResponse(entry);
 
@@ -165,6 +186,12 @@ public class TimetableEntryService {
     private void validateClassExists(UUID classId) {
         if (!schoolClassRepository.existsById(classId)) {
             throw new ResourceNotFoundException("Class not found: " + classId);
+        }
+    }
+
+    private void validateTeacherExists(UUID teacherId) {
+        if (!teacherRepository.existsById(teacherId)) {
+            throw new ResourceNotFoundException("Teacher not found: " + teacherId);
         }
     }
 }

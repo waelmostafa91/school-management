@@ -27,4 +27,8 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
     List<TimetableEntry> findBySchoolClassId(UUID schoolClassId);
 
     List<TimetableEntry> findBySchoolClassIdAndAcademicYearId(UUID schoolClassId, UUID academicYearId);
+
+    List<TimetableEntry> findByTeacherId(UUID teacherId);
+
+    List<TimetableEntry> findByTeacherIdAndAcademicYearId(UUID teacherId, UUID academicYearId);
 }

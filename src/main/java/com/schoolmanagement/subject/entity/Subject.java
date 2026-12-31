@@ -55,5 +55,4 @@ public class Subject extends AuditableEntity {
         setId(id);
         this.code = code;
         this.name = name;
-    }
-}
+    }}

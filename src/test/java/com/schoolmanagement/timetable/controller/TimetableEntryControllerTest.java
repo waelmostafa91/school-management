@@ -434,6 +434,71 @@ class TimetableEntryControllerTest {
                 .andExpect(jsonPath("$.path").value("/api/v1/timetables/classes/not-a-uuid"));
     }
 
+    @Test
+    void getTeacherTimetableReturnsTeacherEntries() throws Exception {
+        UUID teacherId = UUID.randomUUID();
+        UUID academicYearId = UUID.randomUUID();
+        TimetableEntryResponse entry = response(
+                UUID.randomUUID(), UUID.randomUUID(), academicYearId,
+                UUID.randomUUID(), teacherId, 1, 3,
+                UUID.randomUUID(), "Mathematics");
+
+        when(timetableEntryService.getTeacherTimetable(teacherId, academicYearId))
+                .thenReturn(List.of(entry));
+
+        mockMvc.perform(get("/api/v1/timetables/teachers/{teacherId}", teacherId)
+                        .param("academicYearId", academicYearId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(entry.getId().toString()))
+                .andExpect(jsonPath("$[0].teacherId").value(teacherId.toString()))
+                .andExpect(jsonPath("$[0].dayOfWeek").value(1))
+                .andExpect(jsonPath("$[0].periodNumber").value(3))
+                .andExpect(jsonPath("$[0].subjectId").value(entry.getSubjectId().toString()))
+                .andExpect(jsonPath("$[0].subjectName").value("Mathematics"));
+    }
+
+    @Test
+    void getTeacherTimetableReturnsEmptyListWhenTeacherHasNoEntries() throws Exception {
+        UUID teacherId = UUID.randomUUID();
+
+        when(timetableEntryService.getTeacherTimetable(teacherId, null))
+                .thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/timetables/teachers/{teacherId}", teacherId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+    }
+
+    @Test
+    void getTeacherTimetableReturns404WhenTeacherDoesNotExist() throws Exception {
+        UUID teacherId = UUID.randomUUID();
+
+        when(timetableEntryService.getTeacherTimetable(teacherId, null))
+                .thenThrow(new ResourceNotFoundException("Teacher not found: " + teacherId));
+
+        mockMvc.perform(get("/api/v1/timetables/teachers/{teacherId}", teacherId))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Teacher not found: " + teacherId));
+    }
+
+    @Test
+    void getTeacherTimetableWithoutAcademicYearFilterReturnsAllEntries() throws Exception {
+        UUID teacherId = UUID.randomUUID();
+        TimetableEntryResponse entry = response(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), teacherId, 2, 1,
+                UUID.randomUUID(), "English");
+
+        when(timetableEntryService.getTeacherTimetable(teacherId, null))
+                .thenReturn(List.of(entry));
+
+        mockMvc.perform(get("/api/v1/timetables/teachers/{teacherId}", teacherId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].subjectName").value("English"));
+    }
+
     private static TimetableEntryResponse response(UUID id, UUID schoolClassId, UUID academicYearId,
                                                    UUID teacherLessonAssignmentId, UUID teacherId,
                                                    int dayOfWeek, int periodNumber,
