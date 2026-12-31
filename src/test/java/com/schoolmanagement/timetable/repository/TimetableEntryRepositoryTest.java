@@ -177,6 +177,40 @@ class TimetableEntryRepositoryTest {
     }
 
     @Test
+    void existsByTeacherLessonAssignmentIdReturnsTrueWhenTimetabled() {
+        TeacherLessonAssignment lessonAssignment = existingLessonAssignment();
+        repository.saveAndFlush(
+                timetableEntry(lessonAssignment.getId(), lessonAssignment.getTeacherId(),
+                        lessonAssignment.getSchoolClassId(), lessonAssignment.getAcademicYearId(),
+                        1, 3));
+        entityManager.clear();
+
+        assertThat(repository.existsByTeacherLessonAssignmentId(lessonAssignment.getId())).isTrue();
+    }
+
+    @Test
+    void existsByTeacherLessonAssignmentIdReturnsFalseWhenNotTimetabled() {
+        TeacherLessonAssignment lessonAssignment = existingLessonAssignment();
+
+        assertThat(repository.existsByTeacherLessonAssignmentId(lessonAssignment.getId())).isFalse();
+    }
+
+    @Test
+    void existsByTeacherLessonAssignmentIdExcludesSoftDeletedEntries() {
+        TeacherLessonAssignment lessonAssignment = existingLessonAssignment();
+        TimetableEntry saved = repository.saveAndFlush(
+                timetableEntry(lessonAssignment.getId(), lessonAssignment.getTeacherId(),
+                        lessonAssignment.getSchoolClassId(), lessonAssignment.getAcademicYearId(),
+                        1, 3));
+
+        saved.markDeleted();
+        repository.saveAndFlush(saved);
+        entityManager.clear();
+
+        assertThat(repository.existsByTeacherLessonAssignmentId(lessonAssignment.getId())).isFalse();
+    }
+
+    @Test
     void softDeletedTimetableEntryIsHiddenFromQueries() {
         TeacherLessonAssignment lessonAssignment = existingLessonAssignment();
         TimetableEntry saved = repository.saveAndFlush(
