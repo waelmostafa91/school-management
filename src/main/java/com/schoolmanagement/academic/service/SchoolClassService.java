@@ -7,8 +7,11 @@ import com.schoolmanagement.academic.mapper.SchoolClassMapper;
 import com.schoolmanagement.academic.repository.AcademicYearRepository;
 import com.schoolmanagement.academic.repository.SchoolClassRepository;
 import com.schoolmanagement.gradelevel.repository.GradeLevelRepository;
+import com.schoolmanagement.common.exception.BadRequestException;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
+import com.schoolmanagement.people.repository.EnrolmentRepository;
+import com.schoolmanagement.people.repository.TeacherRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -16,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * School class business logic. A class belongs to exactly one grade level within
@@ -36,12 +40,21 @@ public class SchoolClassService {
     private final SchoolClassRepository schoolClassRepository;
     private final GradeLevelRepository gradeLevelRepository;
     private final AcademicYearRepository academicYearRepository;
+    private final TeacherRepository teacherRepository;
+    private final EnrolmentRepository enrolmentRepository;
     private final SchoolClassMapper schoolClassMapper;
+
+    /**
+     * Grade-level-plus-section pattern, for example {@code Grade 1-A} or {@code KG2-B}.
+     */
+    private static final Pattern CLASS_NAME_PATTERN = Pattern.compile("^[A-Za-z]+\\s*\\d+-[A-Z]$");
 
     @Transactional
     public SchoolClassResponse create(SchoolClassRequest request) {
+        validateNamePattern(request.getName());
         validateGradeLevelExists(request.getGradeLevelId());
         validateAcademicYearExists(request.getAcademicYearId());
+        validateHomeroomTeacherExists(request.getHomeroomTeacherId());
 
         if (schoolClassRepository.existsByNameAndGradeLevelIdAndAcademicYearId(
                 request.getName(), request.getGradeLevelId(), request.getAcademicYearId())) {
@@ -90,8 +103,10 @@ public class SchoolClassService {
     @Transactional
     public SchoolClassResponse update(UUID id, SchoolClassRequest request) {
         SchoolClass schoolClass = getEntity(id);
+        validateNamePattern(request.getName());
         validateGradeLevelExists(request.getGradeLevelId());
         validateAcademicYearExists(request.getAcademicYearId());
+        validateHomeroomTeacherExists(request.getHomeroomTeacherId());
 
         boolean identityChanged = !schoolClass.getName().equals(request.getName())
                 || !schoolClass.getGradeLevelId().equals(request.getGradeLevelId())
@@ -115,13 +130,14 @@ public class SchoolClassService {
     @Transactional
     public void delete(UUID id) {
         SchoolClass schoolClass = getEntity(id);
-        // RESTRICT: a class cannot be deleted while students are enrolled.
-        // Student enrolment (Module 2 / People) is deferred, so the
-        // student-enrolment FK to school_class will enforce RESTRICT at the
-        // database level once that module is implemented.
-        // Until then, preserve history per the soft-delete mandate: mark deleted
-        // instead of hard-removing the row (US30: soft delete on academic setup
-        // tables).
+        // A class cannot be soft-deleted while students are enrolled. The
+        // enrolment FK to school_class enforces RESTRICT for hard deletes at
+        // the database level, but soft-delete does not remove the row, so the
+        // dependency is checked here before marking the class deleted.
+        if (enrolmentRepository.existsByClassId(id)) {
+            throw new ConflictException(
+                    "Cannot delete school class " + schoolClass.getName() + " because students are enrolled in it");
+        }
         schoolClass.markDeleted();
         schoolClassRepository.save(schoolClass);
         log.info("Deleted (soft) school class {} with id {}", schoolClass.getName(), schoolClass.getId());
@@ -141,6 +157,19 @@ public class SchoolClassService {
     private void validateAcademicYearExists(UUID academicYearId) {
         if (!academicYearRepository.existsById(academicYearId)) {
             throw new ResourceNotFoundException("Academic year not found: " + academicYearId);
+        }
+    }
+
+    private void validateHomeroomTeacherExists(UUID homeroomTeacherId) {
+        if (homeroomTeacherId != null && !teacherRepository.existsById(homeroomTeacherId)) {
+            throw new ResourceNotFoundException("Homeroom teacher not found: " + homeroomTeacherId);
+        }
+    }
+
+    private void validateNamePattern(String name) {
+        if (name == null || !CLASS_NAME_PATTERN.matcher(name).matches()) {
+            throw new BadRequestException(
+                    "Class name must follow the grade-level-plus-section pattern (e.g., Grade 1-A, KG2-B)");
         }
     }
 }

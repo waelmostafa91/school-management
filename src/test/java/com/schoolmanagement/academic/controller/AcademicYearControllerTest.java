@@ -19,9 +19,11 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -105,6 +107,28 @@ class AcademicYearControllerTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.error").value("Bad Request"))
                 .andExpect(jsonPath("$.message").value("End date must be after start date"))
+                .andExpect(jsonPath("$.path").value("/api/v1/academic-years"));
+    }
+
+    @Test
+    void createReturns400EnvelopeWhenDateRangesOverlap() throws Exception {
+        when(academicYearService.create(any(AcademicYearRequest.class)))
+                .thenThrow(new com.schoolmanagement.common.exception.BadRequestException(
+                        "Date range overlaps with an existing academic year"));
+
+        mockMvc.perform(post("/api/v1/academic-years")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "2026-2027",
+                                  "startDate": "2026-09-01",
+                                  "endDate": "2027-06-30"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Date range overlaps with an existing academic year"))
                 .andExpect(jsonPath("$.path").value("/api/v1/academic-years"));
     }
 
@@ -241,6 +265,47 @@ class AcademicYearControllerTest {
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Not Found"))
                 .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + id + "/activate"));
+    }
+
+    @Test
+    void deleteReturns204WhenNoDependents() throws Exception {
+        UUID id = UUID.randomUUID();
+
+        mockMvc.perform(delete("/api/v1/academic-years/{id}", id))
+                .andExpect(status().isNoContent());
+
+        verify(academicYearService).delete(id);
+    }
+
+    @Test
+    void deleteReturns409EnvelopeWhenDependentsExist() throws Exception {
+        UUID id = UUID.randomUUID();
+        doThrow(new ConflictException("Cannot delete academic year 2026-2027 because terms exist for it"))
+                .when(academicYearService)
+                .delete(id);
+
+        mockMvc.perform(delete("/api/v1/academic-years/{id}", id))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message")
+                        .value("Cannot delete academic year 2026-2027 because terms exist for it"))
+                .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + id));
+    }
+
+    @Test
+    void deleteReturns404EnvelopeWhenNotFound() throws Exception {
+        UUID id = UUID.randomUUID();
+        doThrow(new ResourceNotFoundException("Academic year not found: " + id))
+                .when(academicYearService)
+                .delete(id);
+
+        mockMvc.perform(delete("/api/v1/academic-years/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Academic year not found: " + id))
+                .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + id));
     }
 
     private static AcademicYearResponse response(UUID id, String name, LocalDate startDate, LocalDate endDate,

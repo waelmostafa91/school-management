@@ -5,6 +5,8 @@ import com.schoolmanagement.academic.dto.AcademicYearResponse;
 import com.schoolmanagement.academic.entity.AcademicYear;
 import com.schoolmanagement.academic.mapper.AcademicYearMapper;
 import com.schoolmanagement.academic.repository.AcademicYearRepository;
+import com.schoolmanagement.academic.repository.SchoolClassRepository;
+import com.schoolmanagement.academic.repository.TermRepository;
 import com.schoolmanagement.common.exception.BadRequestException;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
@@ -23,6 +25,8 @@ import java.util.UUID;
 public class AcademicYearService {
 
     private final AcademicYearRepository academicYearRepository;
+    private final TermRepository termRepository;
+    private final SchoolClassRepository schoolClassRepository;
     private final AcademicYearMapper academicYearMapper;
 
     @Transactional
@@ -30,6 +34,10 @@ public class AcademicYearService {
         validateDateRange(request);
         if (academicYearRepository.existsByName(request.getName())) {
             throw new ConflictException("Academic year already exists: " + request.getName());
+        }
+        if (academicYearRepository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                request.getStartDate(), request.getEndDate())) {
+            throw new BadRequestException("Date range overlaps with an existing academic year");
         }
 
         AcademicYear entity = academicYearMapper.toEntity(request);
@@ -81,6 +89,24 @@ public class AcademicYearService {
         AcademicYear saved = academicYearRepository.save(target);
         log.info("Activated academic year {} with id {}", saved.getName(), saved.getId());
         return academicYearMapper.toResponse(saved);
+    }
+
+    @Transactional
+    public void delete(UUID id) {
+        AcademicYear year = getEntity(id);
+        // RESTRICT: an academic year cannot be deleted while terms or classes
+        // depend on it. Historical data is preserved via soft-delete.
+        if (termRepository.existsByAcademicYearId(id)) {
+            throw new ConflictException(
+                    "Cannot delete academic year " + year.getName() + " because terms exist for it");
+        }
+        if (schoolClassRepository.existsByAcademicYearId(id)) {
+            throw new ConflictException(
+                    "Cannot delete academic year " + year.getName() + " because classes exist for it");
+        }
+        year.markDeleted();
+        academicYearRepository.save(year);
+        log.info("Deleted (soft) academic year {} with id {}", year.getName(), year.getId());
     }
 
     private AcademicYear getEntity(UUID id) {

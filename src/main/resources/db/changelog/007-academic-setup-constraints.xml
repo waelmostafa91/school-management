@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <!--
+    Module 1 academic setup constraints added during code-review fix-up.
+
+    NOTE (homeroom teacher FK): the foreign key
+    school_class.homeroom_teacher_id -> teacher(id) ON DELETE RESTRICT is
+    already defined in changeSet "005-add-homeroom-teacher-fk" of
+    005-people.xml, so it is not repeated here.
+
+    NOTE (academic year date-range overlap): a cross-row exclusion constraint
+    preventing overlapping academic_year date ranges would require the
+    PostgreSQL btree_gist extension (EXCLUDE USING gist ... WITH &&). That
+    extension is not guaranteed to be available in every target environment,
+    so no database-level exclusion constraint is added here. Overlap
+    prevention remains enforced at the service layer in
+    AcademicYearService.create/activate, which is the decision recorded in
+    SPEC-ACADEMIC-SETUP.md. A row-level CHECK (end_date > start_date) already
+    exists in changeSet "001-create-academic-year" of 001-initial-schema.xml.
+    -->
+
+    <changeSet id="007-unique-grade-level-level" author="school-management">
+        <!-- A grade level number is unique across the school (KG1=1, KG2=2, ...). -->
+        <sql>
+            ALTER TABLE grade_level
+                ADD CONSTRAINT uq_grade_level_level UNIQUE (level);
+        </sql>
+        <rollback>
+            <sql>ALTER TABLE grade_level DROP CONSTRAINT IF EXISTS uq_grade_level_level;</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

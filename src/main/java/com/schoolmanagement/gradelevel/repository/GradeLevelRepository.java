@@ -13,5 +13,7 @@ public interface GradeLevelRepository extends JpaRepository<GradeLevel, UUID> {
 
     boolean existsByCode(String code);
 
+    boolean existsByLevel(Integer level);
+
     List<GradeLevel> findAllByOrderByLevelAsc();
 }

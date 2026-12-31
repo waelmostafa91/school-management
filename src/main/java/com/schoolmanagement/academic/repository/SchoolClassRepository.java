@@ -21,5 +21,10 @@ public interface SchoolClassRepository extends JpaRepository<SchoolClass, UUID> 
     boolean existsByNameAndGradeLevelIdAndAcademicYearId(
             String name, UUID gradeLevelId, UUID academicYearId);
 
+    /**
+     * Returns true when a non-soft-deleted class exists in the given academic year.
+     */
+    boolean existsByAcademicYearId(UUID academicYearId);
+
     boolean existsByHomeroomTeacherId(UUID homeroomTeacherId);
 }

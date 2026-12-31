@@ -102,6 +102,14 @@ class GradeLevelRepositoryTest {
     }
 
     @Test
+    void existsByLevelFindsPersistedGradeLevel() {
+        repository.saveAndFlush(level("T1", "Test 1", 9));
+
+        assertThat(repository.existsByLevel(9)).isTrue();
+        assertThat(repository.existsByLevel(10)).isFalse();
+    }
+
+    @Test
     void existsByCodeFindsPersistedGradeLevel() {
         repository.saveAndFlush(level("T1", "Test 1", 1));
 

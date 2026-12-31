@@ -102,12 +102,24 @@ class TermRepositoryTest {
     }
 
     @Test
-    void enforcesOrderRangeCheck() {
+    void allowsOrderBeyondThreeBecauseTermsAreConfigurablePerYear() {
         AcademicYear year = academicYearRepository.saveAndFlush(
                 academicYear("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false));
 
+        Term saved = repository.saveAndFlush(
+                term("Term 4", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 4, year.getId()));
+
+        assertThat(saved.getOrder()).isEqualTo(4);
+    }
+
+    @Test
+    void enforcesUniqueTermOrderWithinYear() {
+        AcademicYear year = academicYearRepository.saveAndFlush(
+                academicYear("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false));
+        repository.saveAndFlush(term("Term 1", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 1, year.getId()));
+
         assertThatThrownBy(() -> repository.saveAndFlush(
-                term("Term 4", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 4, year.getId())))
+                term("Term 2", LocalDate.of(2027, 1, 1), LocalDate.of(2027, 3, 31), 1, year.getId())))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

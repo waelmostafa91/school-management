@@ -5,6 +5,8 @@ import com.schoolmanagement.academic.dto.AcademicYearResponse;
 import com.schoolmanagement.academic.entity.AcademicYear;
 import com.schoolmanagement.academic.mapper.AcademicYearMapper;
 import com.schoolmanagement.academic.repository.AcademicYearRepository;
+import com.schoolmanagement.academic.repository.SchoolClassRepository;
+import com.schoolmanagement.academic.repository.TermRepository;
 import com.schoolmanagement.common.exception.BadRequestException;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
@@ -36,13 +38,19 @@ class AcademicYearServiceTest {
     @Mock
     private AcademicYearRepository repository;
 
+    @Mock
+    private TermRepository termRepository;
+
+    @Mock
+    private SchoolClassRepository schoolClassRepository;
+
     private final AcademicYearMapper mapper = Mappers.getMapper(AcademicYearMapper.class);
 
     private AcademicYearService service;
 
     @BeforeEach
     void setUp() {
-        service = new AcademicYearService(repository, mapper);
+        service = new AcademicYearService(repository, termRepository, schoolClassRepository, mapper);
     }
 
     @Test
@@ -90,6 +98,35 @@ class AcademicYearServiceTest {
                 .hasMessageContaining("End date");
 
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createRejectsOverlappingDateRange() {
+        AcademicYearRequest request = request("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30));
+        when(repository.existsByName("2026-2027")).thenReturn(false);
+        when(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30))).thenReturn(true);
+
+        assertThatThrownBy(() -> service.create(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("overlaps");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void createAcceptsNonOverlappingDateRange() {
+        AcademicYearRequest request = request("2027-2028", LocalDate.of(2027, 9, 1), LocalDate.of(2028, 6, 30));
+        when(repository.existsByName("2027-2028")).thenReturn(false);
+        when(repository.existsByEndDateGreaterThanEqualAndStartDateLessThanEqual(
+                LocalDate.of(2027, 9, 1), LocalDate.of(2028, 6, 30))).thenReturn(false);
+        when(repository.save(any(AcademicYear.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        AcademicYearResponse response = service.create(request);
+
+        assertThat(response.getName()).isEqualTo("2027-2028");
+        assertThat(response.isActive()).isFalse();
+        verify(repository).save(any(AcademicYear.class));
     }
 
     @Test
@@ -192,6 +229,58 @@ class AcademicYearServiceTest {
                 .hasMessageContaining(id.toString());
 
         verify(repository, never()).flush();
+    }
+
+    @Test
+    void deleteSoftDeletesAcademicYearWhenNoDependents() {
+        AcademicYear year = year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false);
+        when(repository.findById(year.getId())).thenReturn(Optional.of(year));
+        when(termRepository.existsByAcademicYearId(year.getId())).thenReturn(false);
+        when(schoolClassRepository.existsByAcademicYearId(year.getId())).thenReturn(false);
+        when(repository.save(year)).thenReturn(year);
+
+        service.delete(year.getId());
+
+        assertThat(year.getDeletedAt()).isNotNull();
+        verify(repository).save(year);
+    }
+
+    @Test
+    void deleteRejectsWhenTermsExist() {
+        AcademicYear year = year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false);
+        when(repository.findById(year.getId())).thenReturn(Optional.of(year));
+        when(termRepository.existsByAcademicYearId(year.getId())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete(year.getId()))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("terms");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void deleteRejectsWhenClassesExist() {
+        AcademicYear year = year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false);
+        when(repository.findById(year.getId())).thenReturn(Optional.of(year));
+        when(termRepository.existsByAcademicYearId(year.getId())).thenReturn(false);
+        when(schoolClassRepository.existsByAcademicYearId(year.getId())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.delete(year.getId()))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("classes");
+
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void deleteThrowsWhenNotFound() {
+        UUID id = UUID.randomUUID();
+        when(repository.findById(id)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.delete(id))
+                .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(repository, never()).save(any());
     }
 
     private static AcademicYearRequest request(String name, LocalDate startDate, LocalDate endDate) {

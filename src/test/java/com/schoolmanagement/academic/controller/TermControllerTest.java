@@ -3,6 +3,7 @@ package com.schoolmanagement.academic.controller;
 import com.schoolmanagement.academic.dto.TermRequest;
 import com.schoolmanagement.academic.dto.TermResponse;
 import com.schoolmanagement.academic.service.TermService;
+import com.schoolmanagement.common.exception.BadRequestException;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -89,8 +90,7 @@ class TermControllerTest {
                 .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + yearId + "/terms"))
                 .andExpect(jsonPath("$.validationErrors.name").exists())
                 .andExpect(jsonPath("$.validationErrors.startDate").exists())
-                .andExpect(jsonPath("$.validationErrors.endDate").exists())
-                .andExpect(jsonPath("$.validationErrors.order").exists());
+                .andExpect(jsonPath("$.validationErrors.endDate").exists());
 
         verify(termService, never()).create(any(UUID.class), any());
     }
@@ -138,6 +138,98 @@ class TermControllerTest {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.error").value("Conflict"))
                 .andExpect(jsonPath("$.message").value("Term already exists in this academic year: Term 1"))
+                .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + yearId + "/terms"));
+    }
+
+    @Test
+    void createReturns400EnvelopeWhenTermDatesAreOutsideAcademicYear() throws Exception {
+        UUID yearId = UUID.randomUUID();
+        when(termService.create(any(UUID.class), any(TermRequest.class)))
+                .thenThrow(new BadRequestException("Term dates must fall within academic year 2026-2027"));
+
+        mockMvc.perform(post("/api/v1/academic-years/{yearId}/terms", yearId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Term 1",
+                                  "startDate": "2028-01-01",
+                                  "endDate": "2028-03-31",
+                                  "order": 1
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Term dates must fall within academic year 2026-2027"))
+                .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + yearId + "/terms"));
+    }
+
+    @Test
+    void createReturns400EnvelopeWhenTermDatesOverlap() throws Exception {
+        UUID yearId = UUID.randomUUID();
+        when(termService.create(any(UUID.class), any(TermRequest.class)))
+                .thenThrow(new BadRequestException("Term dates overlap with an existing term in this academic year"));
+
+        mockMvc.perform(post("/api/v1/academic-years/{yearId}/terms", yearId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Term 2",
+                                  "startDate": "2026-11-01",
+                                  "endDate": "2027-02-28",
+                                  "order": 2
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Term dates overlap with an existing term in this academic year"))
+                .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + yearId + "/terms"));
+    }
+
+    @Test
+    void createReturns400EnvelopeWhenTermOrderIsNotSequential() throws Exception {
+        UUID yearId = UUID.randomUUID();
+        when(termService.create(any(UUID.class), any(TermRequest.class)))
+                .thenThrow(new BadRequestException("Term orders must be sequential, starting at 1"));
+
+        mockMvc.perform(post("/api/v1/academic-years/{yearId}/terms", yearId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Term 1",
+                                  "startDate": "2026-09-01",
+                                  "endDate": "2026-12-15",
+                                  "order": 2
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value("Term orders must be sequential, starting at 1"))
+                .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + yearId + "/terms"));
+    }
+
+    @Test
+    void createReturns409EnvelopeWhenTermOrderAlreadyExists() throws Exception {
+        UUID yearId = UUID.randomUUID();
+        when(termService.create(any(UUID.class), any(TermRequest.class)))
+                .thenThrow(new ConflictException("Term order already exists in this academic year: 1"));
+
+        mockMvc.perform(post("/api/v1/academic-years/{yearId}/terms", yearId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name": "Term 2",
+                                  "startDate": "2027-01-01",
+                                  "endDate": "2027-03-31",
+                                  "order": 1
+                                }
+                                """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.message").value("Term order already exists in this academic year: 1"))
                 .andExpect(jsonPath("$.path").value("/api/v1/academic-years/" + yearId + "/terms"));
     }
 
