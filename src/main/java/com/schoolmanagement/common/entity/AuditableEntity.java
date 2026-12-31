@@ -34,7 +34,7 @@ public abstract class AuditableEntity {
     @Id
     @Builder.Default
     @Column(name = "id", nullable = false, updatable = false)
-    private UUID id = UUID.randomUUID();
+    protected UUID id = UUID.randomUUID();
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
