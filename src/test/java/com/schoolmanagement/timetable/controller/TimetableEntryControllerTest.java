@@ -434,6 +434,56 @@ class TimetableEntryControllerTest {
                 .andExpect(jsonPath("$.path").value("/api/v1/timetables/classes/not-a-uuid"));
     }
 
+    @Test
+    void findAllReturnsAllTimetableEntries() throws Exception {
+        TimetableEntryResponse entry = entry(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), "Mathematics", 1, 3);
+        when(timetableEntryService.findAll()).thenReturn(List.of(entry));
+
+        mockMvc.perform(get("/api/v1/timetable-entries"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(entry.getId().toString()))
+                .andExpect(jsonPath("$[0].schoolClassId").value(entry.getSchoolClassId().toString()))
+                .andExpect(jsonPath("$[0].academicYearId").value(entry.getAcademicYearId().toString()))
+                .andExpect(jsonPath("$[0].teacherLessonAssignmentId")
+                        .value(entry.getTeacherLessonAssignmentId().toString()))
+                .andExpect(jsonPath("$[0].teacherId").value(entry.getTeacherId().toString()))
+                .andExpect(jsonPath("$[0].subjectId").value(entry.getSubjectId().toString()))
+                .andExpect(jsonPath("$[0].subjectName").value(entry.getSubjectName()))
+                .andExpect(jsonPath("$[0].dayOfWeek").value(entry.getDayOfWeek()))
+                .andExpect(jsonPath("$[0].periodNumber").value(entry.getPeriodNumber()))
+                .andExpect(jsonPath("$[0].createdAt").exists())
+                .andExpect(jsonPath("$[0].updatedAt").exists());
+    }
+
+    @Test
+    void findByIdReturnsTimetableEntry() throws Exception {
+        UUID id = UUID.randomUUID();
+        TimetableEntryResponse entry = entry(id, UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), "Mathematics", 1, 3);
+        when(timetableEntryService.findById(id)).thenReturn(entry);
+
+        mockMvc.perform(get("/api/v1/timetable-entries/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.schoolClassId").value(entry.getSchoolClassId().toString()))
+                .andExpect(jsonPath("$.subjectName").value(entry.getSubjectName()));
+    }
+
+    @Test
+    void findByIdReturns404WhenNotFound() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(timetableEntryService.findById(id))
+                .thenThrow(new ResourceNotFoundException("Timetable entry not found: " + id));
+
+        mockMvc.perform(get("/api/v1/timetable-entries/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Timetable entry not found: " + id))
+                .andExpect(jsonPath("$.path").value("/api/v1/timetable-entries/" + id));
+    }
+
     private static TimetableEntryResponse response(UUID id, UUID schoolClassId, UUID academicYearId,
                                                    UUID teacherLessonAssignmentId, UUID teacherId,
                                                    int dayOfWeek, int periodNumber,

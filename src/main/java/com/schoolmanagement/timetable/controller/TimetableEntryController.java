@@ -77,4 +77,23 @@ public class TimetableEntryController {
             @Parameter(description = "Academic Year ID (optional filter)") @RequestParam(required = false) UUID academicYearId) {
         return timetableEntryService.findByClassId(classId, academicYearId);
     }
+
+    @GetMapping("/timetable-entries")
+    @Operation(summary = "List all timetable entries", description = "Returns all non-soft-deleted timetable entries.")
+    @ApiResponse(responseCode = "200", description = "Timetable entries returned")
+    public List<TimetableEntryResponse> findAll() {
+        return timetableEntryService.findAll();
+    }
+
+    @GetMapping("/timetable-entries/{id}")
+    @Operation(summary = "Get a timetable entry by ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Timetable entry returned"),
+            @ApiResponse(responseCode = "404", description = "Timetable entry not found",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public TimetableEntryResponse findById(
+            @Parameter(description = "Timetable entry ID", required = true) @PathVariable UUID id) {
+        return timetableEntryService.findById(id);
+    }
 }
