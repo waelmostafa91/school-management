@@ -301,6 +301,7 @@ class TermServiceTest {
         TermRequest request = request("Term 1 (updated)", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 20), 2);
         when(termRepository.findById(term.getId())).thenReturn(Optional.of(term));
         when(academicYearRepository.findById(yearId)).thenReturn(Optional.of(year));
+        when(termRepository.findByAcademicYearIdOrderByOrderAsc(yearId)).thenReturn(List.of(term));
         when(termRepository.existsByNameAndAcademicYearId("Term 1 (updated)", yearId)).thenReturn(false);
         when(termRepository.existsByAcademicYearIdAndIdNotAndEndDateGreaterThanEqualAndStartDateLessThanEqual(
                 eq(yearId), eq(term.getId()), any(LocalDate.class), any(LocalDate.class))).thenReturn(false);
@@ -320,7 +321,7 @@ class TermServiceTest {
         UUID yearId = UUID.randomUUID();
         AcademicYear year = year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false);
         Term term = term("Term 1", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 1, yearId);
-        TermRequest request = request("Term 2", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 2);
+        TermRequest request = request("Term 2", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 1);
         when(termRepository.findById(term.getId())).thenReturn(Optional.of(term));
         when(academicYearRepository.findById(yearId)).thenReturn(Optional.of(year));
         when(termRepository.existsByNameAndAcademicYearId("Term 2", yearId)).thenReturn(true);
@@ -396,6 +397,25 @@ class TermServiceTest {
 
         assertThatThrownBy(() -> service.delete(id))
                 .isInstanceOf(ResourceNotFoundException.class);
+
+        verify(termRepository, never()).save(any());
+    }
+
+    @Test
+    void updateRejectsNonSequentialOrderWhenOrderChanges() {
+        UUID yearId = UUID.randomUUID();
+        AcademicYear year = year("2026-2027", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), false);
+        Term term = term("Term 1", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 1, yearId);
+        Term term2 = term("Term 2", LocalDate.of(2026, 12, 16), LocalDate.of(2027, 3, 15), 2, yearId);
+        TermRequest request = request("Term 1", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 15), 4);
+        when(termRepository.findById(term.getId())).thenReturn(Optional.of(term));
+        when(academicYearRepository.findById(yearId)).thenReturn(Optional.of(year));
+        when(termRepository.findByAcademicYearIdOrderByOrderAsc(yearId)).thenReturn(List.of(term, term2));
+        when(termRepository.existsByAcademicYearIdAndOrder(yearId, 4)).thenReturn(false);
+
+        assertThatThrownBy(() -> service.update(term.getId(), request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("sequential");
 
         verify(termRepository, never()).save(any());
     }

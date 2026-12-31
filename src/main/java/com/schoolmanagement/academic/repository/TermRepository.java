@@ -19,6 +19,11 @@ public interface TermRepository extends JpaRepository<Term, UUID> {
     boolean existsByAcademicYearIdAndOrder(UUID academicYearId, Integer order);
 
     /**
+     * Returns true when a non-soft-deleted term exists in the given academic year.
+     */
+    boolean existsByAcademicYearId(UUID academicYearId);
+
+    /**
      * Returns true when a non-soft-deleted term in the given academic year overlaps the
      * given date range. Two ranges overlap when each starts on or before the other ends.
      */

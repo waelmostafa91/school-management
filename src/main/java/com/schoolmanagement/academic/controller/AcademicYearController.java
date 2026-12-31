@@ -15,6 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -90,5 +91,21 @@ public class AcademicYearController {
     public ResponseEntity<AcademicYearResponse> activate(
             @Parameter(description = "Academic year ID", required = true) @PathVariable UUID id) {
         return ResponseEntity.ok(academicYearService.activate(id));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Delete an academic year",
+            description = "Soft-deletes an academic year only when no terms or classes depend on it (RESTRICT).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Academic year deleted"),
+            @ApiResponse(responseCode = "404", description = "Academic year not found",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Terms or classes exist for this academic year",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<Void> delete(
+            @Parameter(description = "Academic year ID", required = true) @PathVariable UUID id) {
+        academicYearService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

@@ -7,6 +7,7 @@ import com.schoolmanagement.academic.mapper.SchoolClassMapper;
 import com.schoolmanagement.academic.repository.AcademicYearRepository;
 import com.schoolmanagement.academic.repository.SchoolClassRepository;
 import com.schoolmanagement.gradelevel.repository.GradeLevelRepository;
+import com.schoolmanagement.common.exception.BadRequestException;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
 import com.schoolmanagement.people.repository.EnrolmentRepository;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
  * School class business logic. A class belongs to exactly one grade level within
@@ -42,8 +44,14 @@ public class SchoolClassService {
     private final EnrolmentRepository enrolmentRepository;
     private final SchoolClassMapper schoolClassMapper;
 
+    /**
+     * Grade-level-plus-section pattern, for example {@code Grade 1-A} or {@code KG2-B}.
+     */
+    private static final Pattern CLASS_NAME_PATTERN = Pattern.compile("^[A-Za-z]+\\s*\\d+-[A-Z]$");
+
     @Transactional
     public SchoolClassResponse create(SchoolClassRequest request) {
+        validateNamePattern(request.getName());
         validateGradeLevelExists(request.getGradeLevelId());
         validateAcademicYearExists(request.getAcademicYearId());
         validateHomeroomTeacherExists(request.getHomeroomTeacherId());
@@ -95,6 +103,7 @@ public class SchoolClassService {
     @Transactional
     public SchoolClassResponse update(UUID id, SchoolClassRequest request) {
         SchoolClass schoolClass = getEntity(id);
+        validateNamePattern(request.getName());
         validateGradeLevelExists(request.getGradeLevelId());
         validateAcademicYearExists(request.getAcademicYearId());
         validateHomeroomTeacherExists(request.getHomeroomTeacherId());
@@ -154,6 +163,13 @@ public class SchoolClassService {
     private void validateHomeroomTeacherExists(UUID homeroomTeacherId) {
         if (homeroomTeacherId != null && !teacherRepository.existsById(homeroomTeacherId)) {
             throw new ResourceNotFoundException("Homeroom teacher not found: " + homeroomTeacherId);
+        }
+    }
+
+    private void validateNamePattern(String name) {
+        if (name == null || !CLASS_NAME_PATTERN.matcher(name).matches()) {
+            throw new BadRequestException(
+                    "Class name must follow the grade-level-plus-section pattern (e.g., Grade 1-A, KG2-B)");
         }
     }
 }
