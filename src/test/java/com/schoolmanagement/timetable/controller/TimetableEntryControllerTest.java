@@ -18,11 +18,16 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -477,6 +482,151 @@ class TimetableEntryControllerTest {
                 .thenThrow(new ResourceNotFoundException("Timetable entry not found: " + id));
 
         mockMvc.perform(get("/api/v1/timetable-entries/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Timetable entry not found: " + id))
+                .andExpect(jsonPath("$.path").value("/api/v1/timetable-entries/" + id));
+    }
+
+    @Test
+    void updateReturns200WithMovedEntry() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID classId = UUID.randomUUID();
+        UUID yearId = UUID.randomUUID();
+        UUID assignmentId = UUID.randomUUID();
+        UUID teacherId = UUID.randomUUID();
+        UUID subjectId = UUID.randomUUID();
+
+        TimetableEntryResponse response = response(id, classId, yearId, assignmentId, teacherId,
+                3, 2, subjectId, "Mathematics");
+
+        when(timetableEntryService.update(eq(id), any(TimetableEntryRequest.class))).thenReturn(response);
+
+        mockMvc.perform(put("/api/v1/timetable-entries/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "schoolClassId": "%s",
+                                  "academicYearId": "%s",
+                                  "teacherLessonAssignmentId": "%s",
+                                  "dayOfWeek": 3,
+                                  "periodNumber": 2
+                                }
+                                """.formatted(classId, yearId, assignmentId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.schoolClassId").value(classId.toString()))
+                .andExpect(jsonPath("$.academicYearId").value(yearId.toString()))
+                .andExpect(jsonPath("$.teacherLessonAssignmentId").value(assignmentId.toString()))
+                .andExpect(jsonPath("$.teacherId").value(teacherId.toString()))
+                .andExpect(jsonPath("$.dayOfWeek").value(3))
+                .andExpect(jsonPath("$.periodNumber").value(2))
+                .andExpect(jsonPath("$.subjectId").value(subjectId.toString()))
+                .andExpect(jsonPath("$.subjectName").value("Mathematics"));
+    }
+
+    @Test
+    void updateIgnoresImmutableFieldsAndKeepsOriginalValues() throws Exception {
+        UUID id = UUID.randomUUID();
+        UUID classId = UUID.randomUUID();
+        UUID yearId = UUID.randomUUID();
+        UUID assignmentId = UUID.randomUUID();
+        UUID teacherId = UUID.randomUUID();
+
+        // Entry currently on day 1 period 3; request tries to change day/period and
+        // also sends (ignored) immutable fields pointing at different values.
+        TimetableEntryResponse response = response(id, classId, yearId, assignmentId, teacherId,
+                4, 5, UUID.randomUUID(), "Physics");
+
+        when(timetableEntryService.update(eq(id), any(TimetableEntryRequest.class))).thenReturn(response);
+
+        mockMvc.perform(put("/api/v1/timetable-entries/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "schoolClassId": "%s",
+                                  "academicYearId": "%s",
+                                  "teacherLessonAssignmentId": "%s",
+                                  "dayOfWeek": 4,
+                                  "periodNumber": 5
+                                }
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.schoolClassId").value(classId.toString()))
+                .andExpect(jsonPath("$.academicYearId").value(yearId.toString()))
+                .andExpect(jsonPath("$.teacherLessonAssignmentId").value(assignmentId.toString()))
+                .andExpect(jsonPath("$.teacherId").value(teacherId.toString()))
+                .andExpect(jsonPath("$.dayOfWeek").value(4))
+                .andExpect(jsonPath("$.periodNumber").value(5));
+    }
+
+    @Test
+    void updateReturns409WhenTargetSlotIsClashed() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(timetableEntryService.update(eq(id), any(TimetableEntryRequest.class)))
+                .thenThrow(new ConflictException(
+                        "Class " + UUID.randomUUID()
+                                + " already has a lesson in academic year " + UUID.randomUUID()
+                                + " on day 3 period 2"));
+
+        mockMvc.perform(put("/api/v1/timetable-entries/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "schoolClassId": "%s",
+                                  "academicYearId": "%s",
+                                  "teacherLessonAssignmentId": "%s",
+                                  "dayOfWeek": 3,
+                                  "periodNumber": 2
+                                }
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("Conflict"))
+                .andExpect(jsonPath("$.path").value("/api/v1/timetable-entries/" + id));
+    }
+
+    @Test
+    void updateReturns404WhenEntryNotFound() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(timetableEntryService.update(eq(id), any(TimetableEntryRequest.class)))
+                .thenThrow(new ResourceNotFoundException("Timetable entry not found: " + id));
+
+        mockMvc.perform(put("/api/v1/timetable-entries/{id}", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "schoolClassId": "%s",
+                                  "academicYearId": "%s",
+                                  "teacherLessonAssignmentId": "%s",
+                                  "dayOfWeek": 3,
+                                  "periodNumber": 2
+                                }
+                                """.formatted(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID())))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.message").value("Timetable entry not found: " + id))
+                .andExpect(jsonPath("$.path").value("/api/v1/timetable-entries/" + id));
+    }
+
+    @Test
+    void deleteReturns204() throws Exception {
+        UUID id = UUID.randomUUID();
+        doNothing().when(timetableEntryService).delete(id);
+
+        mockMvc.perform(delete("/api/v1/timetable-entries/{id}", id))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void deleteReturns404WhenEntryNotFound() throws Exception {
+        UUID id = UUID.randomUUID();
+        doThrow(new ResourceNotFoundException("Timetable entry not found: " + id))
+                .when(timetableEntryService).delete(id);
+
+        mockMvc.perform(delete("/api/v1/timetable-entries/{id}", id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.error").value("Not Found"))

@@ -15,9 +15,11 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,6 +35,8 @@ import java.util.UUID;
  *   <li>{@code POST /api/v1/timetable-entries} — schedule a lesson</li>
  *   <li>{@code GET /api/v1/timetable-entries} — list all timetable entries</li>
  *   <li>{@code GET /api/v1/timetable-entries/{id}} — get a timetable entry by ID</li>
+ *   <li>{@code PUT /api/v1/timetable-entries/{id}} — move a lesson to a different day/period</li>
+ *   <li>{@code DELETE /api/v1/timetable-entries/{id}} — soft-delete a timetable entry</li>
  *   <li>{@code GET /api/v1/timetables/classes/{classId}} — timetable entries for a class</li>
  *   <li>{@code GET /api/v1/timetables/teachers/{teacherId}} — timetable entries for a teacher</li>
  * </ul>
@@ -81,6 +85,43 @@ public class TimetableEntryController {
     public TimetableEntryResponse findById(
             @Parameter(description = "Timetable entry ID", required = true) @PathVariable UUID id) {
         return timetableEntryService.findById(id);
+    }
+
+    @PutMapping("/timetable-entries/{id}")
+    @Operation(summary = "Update (move) a timetable entry",
+            description = "Moves a lesson to a different day and/or period. Only {@code dayOfWeek} " +
+                    "and {@code periodNumber} are mutable; {@code schoolClassId}, {@code academicYearId} " +
+                    "and {@code teacherLessonAssignmentId} are immutable after creation and are ignored. " +
+                    "Clash validation is re-run excluding the entry itself.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Timetable entry updated"),
+            @ApiResponse(responseCode = "400", description = "Validation failed",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "Timetable entry not found",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Class/teacher double-booking in the target slot",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public TimetableEntryResponse update(
+            @Parameter(description = "Timetable entry ID", required = true) @PathVariable UUID id,
+            @Valid @RequestBody TimetableEntryRequest request) {
+        return timetableEntryService.update(id, request);
+    }
+
+    @DeleteMapping("/timetable-entries/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete (soft-delete) a timetable entry",
+            description = "Soft-deletes the timetable entry ({@code deleted_at} is set). " +
+                    "The entry no longer appears in list or timetable views and no longer occupies a slot.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Timetable entry soft-deleted"),
+            @ApiResponse(responseCode = "404", description = "Timetable entry not found",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<Void> delete(
+            @Parameter(description = "Timetable entry ID", required = true) @PathVariable UUID id) {
+        timetableEntryService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/timetables/classes/{classId}")

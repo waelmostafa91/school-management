@@ -144,6 +144,76 @@ public class TimetableEntryService {
     }
 
     /**
+     * Moves the timetable entry with the given ID to the day and period in the
+     * request. Only {@code dayOfWeek} and {@code periodNumber} are mutable;
+     * {@code schoolClassId}, {@code academicYearId} and {@code teacherLessonAssignmentId}
+     * are immutable after creation and are ignored. Clash validation is re-run
+     * excluding the entry itself, so moving a lesson to its own current slot is
+     * not a false clash.
+     *
+     * @throws ResourceNotFoundException when the entry does not exist or is soft-deleted
+     * @throws ConflictException when the moved slot conflicts with another class's
+     *         or teacher's lesson in the same academic year, day and period
+     */
+    @Transactional
+    public TimetableEntryResponse update(UUID id, TimetableEntryRequest request) {
+        // 1. The entry must exist and not be soft-deleted.
+        TimetableEntry existing = timetableEntryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable entry not found: " + id));
+
+        // 2. Only dayOfWeek and periodNumber are mutable. The class, academic year
+        //    and teacher are taken from the existing entry; the request's immutable
+        //    fields (schoolClassId, academicYearId, teacherLessonAssignmentId) are ignored.
+        UUID schoolClassId = existing.getSchoolClassId();
+        UUID academicYearId = existing.getAcademicYearId();
+        UUID teacherId = existing.getTeacherId();
+
+        // 3. Clash checks excluding the entry being updated.
+        if (timetableEntryRepository.existsBySchoolClassIdAndAcademicYearIdAndDayOfWeekAndPeriodNumberAndIdNot(
+                schoolClassId, academicYearId,
+                request.getDayOfWeek(), request.getPeriodNumber(), id)) {
+            throw new ConflictException(
+                    "Class " + schoolClassId
+                            + " already has a lesson in academic year " + academicYearId
+                            + " on day " + request.getDayOfWeek() + " period " + request.getPeriodNumber());
+        }
+        if (timetableEntryRepository.existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumberAndIdNot(
+                teacherId, academicYearId,
+                request.getDayOfWeek(), request.getPeriodNumber(), id)) {
+            throw new ConflictException(
+                    "Teacher " + teacherId
+                            + " already has a lesson in academic year " + academicYearId
+                            + " on day " + request.getDayOfWeek() + " period " + request.getPeriodNumber());
+        }
+
+        // 4. Mutate only dayOfWeek and periodNumber.
+        existing.setDayOfWeek(request.getDayOfWeek());
+        existing.setPeriodNumber(request.getPeriodNumber());
+        TimetableEntry saved = timetableEntryRepository.save(existing);
+        log.info("Moved timetable entry {} to day {} period {}", saved.getId(),
+                saved.getDayOfWeek(), saved.getPeriodNumber());
+
+        // 5. Enrich the response with subject details.
+        return toResponseWithSubject(saved);
+    }
+
+    /**
+     * Soft-deletes the timetable entry with the given ID ({@code markDeleted()} +
+     * {@code save()}). Soft-deleted entries are hidden from list and timetable views
+     * and do not occupy a slot during clash validation.
+     *
+     * @throws ResourceNotFoundException when the entry does not exist or is soft-deleted
+     */
+    @Transactional
+    public void delete(UUID id) {
+        TimetableEntry existing = timetableEntryRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable entry not found: " + id));
+        existing.markDeleted();
+        timetableEntryRepository.save(existing);
+        log.info("Soft-deleted timetable entry {}", id);
+    }
+
+    /**
      * Returns all timetable entries for the given class, optionally filtered by
      * academic year. Each entry is enriched with {@code subjectId} and
      * {@code subjectName} from the referenced teacher lesson assignment.

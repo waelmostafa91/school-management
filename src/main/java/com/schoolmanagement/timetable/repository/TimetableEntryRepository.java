@@ -18,11 +18,27 @@ public interface TimetableEntryRepository extends JpaRepository<TimetableEntry, 
             UUID schoolClassId, UUID academicYearId, int dayOfWeek, int periodNumber);
 
     /**
+     * Returns true when a non-soft-deleted timetable entry other than the one with
+     * {@code id} already occupies the given class slot. Used for clash validation on
+     * update so moving a lesson to its own current slot is not a false clash.
+     */
+    boolean existsBySchoolClassIdAndAcademicYearIdAndDayOfWeekAndPeriodNumberAndIdNot(
+            UUID schoolClassId, UUID academicYearId, int dayOfWeek, int periodNumber, UUID id);
+
+    /**
      * Returns true when a non-soft-deleted timetable entry already occupies the given
      * teacher slot (same teacher, academic year, day and period).
      */
     boolean existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
             UUID teacherId, UUID academicYearId, int dayOfWeek, int periodNumber);
+
+    /**
+     * Returns true when a non-soft-deleted timetable entry other than the one with
+     * {@code id} already occupies the given teacher slot. Used for clash validation on
+     * update so moving a lesson to its own current slot is not a false clash.
+     */
+    boolean existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumberAndIdNot(
+            UUID teacherId, UUID academicYearId, int dayOfWeek, int periodNumber, UUID id);
 
     List<TimetableEntry> findBySchoolClassId(UUID schoolClassId);
 
