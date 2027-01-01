@@ -7,6 +7,7 @@ import com.schoolmanagement.teaching.mapper.TeacherLessonAssignmentMapper;
 import com.schoolmanagement.teaching.repository.TeacherLessonAssignmentRepository;
 import com.schoolmanagement.common.exception.ConflictException;
 import com.schoolmanagement.common.exception.ResourceNotFoundException;
+import com.schoolmanagement.timetable.repository.TimetableEntryRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,7 @@ public class TeacherLessonAssignmentService {
 
     private final TeacherLessonAssignmentRepository assignmentRepository;
     private final TeacherLessonAssignmentMapper assignmentMapper;
+    private final TimetableEntryRepository timetableEntryRepository;
 
     @Transactional
     public TeacherLessonAssignmentResponse create(TeacherLessonAssignmentRequest request) {
@@ -79,6 +81,13 @@ public class TeacherLessonAssignmentService {
     @Transactional
     public void delete(UUID id) {
         TeacherLessonAssignment entity = getEntity(id);
+        // An assignment that has timetable entries cannot be soft-deleted:
+        // the entries reference it and would dangle.
+        if (timetableEntryRepository.existsByTeacherLessonAssignmentId(id)) {
+            throw new ConflictException(
+                    "Cannot delete teacher lesson assignment " + id
+                            + " because timetable entries are scheduled for it");
+        }
         entity.markDeleted();
         assignmentRepository.save(entity);
         log.info("Deleted (soft) teacher lesson assignment {} with id {}", entity.getId(), entity.getId());
