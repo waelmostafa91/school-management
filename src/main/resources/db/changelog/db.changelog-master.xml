@@ -11,6 +11,7 @@
     <include file="db/changelog/003-term.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/006-term-order-constraints.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/007-academic-setup-constraints.xml" relativeToChangelogFile="false"/>
+    <include file="db/changelog/009-subject-module.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/008-timetable.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/004-school-class.xml" relativeToChangelogFile="false"/>
     <include file="db/changelog/005-people.xml" relativeToChangelogFile="false"/>

@@ -88,22 +88,8 @@ public class TimetableEntryService {
         UUID teacherId = assignment.getTeacherId();
 
         // 4. Clash checks: no double-booking of the class or teacher in the same slot.
-        if (timetableEntryRepository.existsBySchoolClassIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
-                request.getSchoolClassId(), request.getAcademicYearId(),
-                request.getDayOfWeek(), request.getPeriodNumber())) {
-            throw new ConflictException(
-                    "Class " + request.getSchoolClassId()
-                            + " already has a lesson in academic year " + request.getAcademicYearId()
-                            + " on day " + request.getDayOfWeek() + " period " + request.getPeriodNumber());
-        }
-        if (timetableEntryRepository.existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
-                teacherId, request.getAcademicYearId(),
-                request.getDayOfWeek(), request.getPeriodNumber())) {
-            throw new ConflictException(
-                    "Teacher " + teacherId
-                            + " already has a lesson in academic year " + request.getAcademicYearId()
-                            + " on day " + request.getDayOfWeek() + " period " + request.getPeriodNumber());
-        }
+        checkClashes(request.getSchoolClassId(), request.getAcademicYearId(), teacherId,
+                request.getDayOfWeek(), request.getPeriodNumber(), null);
 
         // 5. Persist: denormalise teacherId onto the entry from the assignment.
         TimetableEntry entity = timetableEntryMapper.toEntity(request);
@@ -169,22 +155,8 @@ public class TimetableEntryService {
         UUID teacherId = existing.getTeacherId();
 
         // 3. Clash checks excluding the entry being updated.
-        if (timetableEntryRepository.existsBySchoolClassIdAndAcademicYearIdAndDayOfWeekAndPeriodNumberAndIdNot(
-                schoolClassId, academicYearId,
-                request.getDayOfWeek(), request.getPeriodNumber(), id)) {
-            throw new ConflictException(
-                    "Class " + schoolClassId
-                            + " already has a lesson in academic year " + academicYearId
-                            + " on day " + request.getDayOfWeek() + " period " + request.getPeriodNumber());
-        }
-        if (timetableEntryRepository.existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumberAndIdNot(
-                teacherId, academicYearId,
-                request.getDayOfWeek(), request.getPeriodNumber(), id)) {
-            throw new ConflictException(
-                    "Teacher " + teacherId
-                            + " already has a lesson in academic year " + academicYearId
-                            + " on day " + request.getDayOfWeek() + " period " + request.getPeriodNumber());
-        }
+        checkClashes(schoolClassId, academicYearId, teacherId,
+                request.getDayOfWeek(), request.getPeriodNumber(), id);
 
         // 4. Mutate only dayOfWeek and periodNumber.
         existing.setDayOfWeek(request.getDayOfWeek());
@@ -283,6 +255,49 @@ public class TimetableEntryService {
     private void validateTeacherExists(UUID teacherId) {
         if (!teacherRepository.existsById(teacherId)) {
             throw new ResourceNotFoundException("Teacher not found: " + teacherId);
+        }
+    }
+
+    /**
+     * Validates that no non-soft-deleted timetable entry already occupies the given
+     * class slot or teacher slot within the academic year. When {@code excludeId}
+     * is non-null, the entry with that ID is excluded (used when moving a lesson
+     * so its own current slot is not a false clash).
+     *
+     * @throws ConflictException when either slot is already occupied
+     */
+    private void checkClashes(UUID schoolClassId, UUID academicYearId, UUID teacherId,
+                              int dayOfWeek, int periodNumber, UUID excludeId) {
+        if (excludeId != null) {
+            if (timetableEntryRepository.existsBySchoolClassIdAndAcademicYearIdAndDayOfWeekAndPeriodNumberAndIdNot(
+                    schoolClassId, academicYearId, dayOfWeek, periodNumber, excludeId)) {
+                throw new ConflictException(
+                        "Class " + schoolClassId
+                                + " already has a lesson in academic year " + academicYearId
+                                + " on day " + dayOfWeek + " period " + periodNumber);
+            }
+            if (timetableEntryRepository.existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumberAndIdNot(
+                    teacherId, academicYearId, dayOfWeek, periodNumber, excludeId)) {
+                throw new ConflictException(
+                        "Teacher " + teacherId
+                                + " already has a lesson in academic year " + academicYearId
+                                + " on day " + dayOfWeek + " period " + periodNumber);
+            }
+        } else {
+            if (timetableEntryRepository.existsBySchoolClassIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
+                    schoolClassId, academicYearId, dayOfWeek, periodNumber)) {
+                throw new ConflictException(
+                        "Class " + schoolClassId
+                                + " already has a lesson in academic year " + academicYearId
+                                + " on day " + dayOfWeek + " period " + periodNumber);
+            }
+            if (timetableEntryRepository.existsByTeacherIdAndAcademicYearIdAndDayOfWeekAndPeriodNumber(
+                    teacherId, academicYearId, dayOfWeek, periodNumber)) {
+                throw new ConflictException(
+                        "Teacher " + teacherId
+                                + " already has a lesson in academic year " + academicYearId
+                                + " on day " + dayOfWeek + " period " + periodNumber);
+            }
         }
     }
 }

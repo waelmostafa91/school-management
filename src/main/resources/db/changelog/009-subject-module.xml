@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-5.0.xsd">
+
+    <!-- Module 3: Subjects and Teacher Lesson Assignments -->
+    <!-- These tables are referenced by Module 4's timetable_entry FK, so this changeSet must run before 008-timetable.xml -->
+
+    <changeSet id="009-create-subject" author="school-management">
+        <createTable tableName="subject" remarks="Teachable subjects (Mathematics, English, Science, Arabic, …)">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_subject" nullable="false"/>
+            </column>
+            <column name="code" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <sql>
+            ALTER TABLE subject
+                ADD CONSTRAINT uq_subject_code UNIQUE (code);
+        </sql>
+
+        <rollback>
+            <dropTable tableName="subject"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="009-create-subject-grade-level" author="school-management">
+        <createTable tableName="subject_grade_level" remarks="Many-to-many link: subjects assigned to grade levels">
+            <column name="subject_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="grade_level_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <sql>
+            ALTER TABLE subject_grade_level
+                ADD CONSTRAINT fk_subject_grade_level_subject
+                FOREIGN KEY (subject_id) REFERENCES subject(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE subject_grade_level
+                ADD CONSTRAINT fk_subject_grade_level_grade_level
+                FOREIGN KEY (grade_level_id) REFERENCES grade_level(id) ON DELETE RESTRICT;
+        </sql>
+
+        <rollback>
+            <dropTable tableName="subject_grade_level"/>
+        </rollback>
+    </changeSet>
+
+    <changeSet id="009-create-teacher-lesson-assignment" author="school-management">
+        <createTable tableName="teacher_lesson_assignment" remarks="Assigns a teacher to teach a subject to a class for an academic year">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" primaryKeyName="pk_teacher_lesson_assignment" nullable="false"/>
+            </column>
+            <column name="teacher_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subject_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="school_class_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="academic_year_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_by" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+
+        <sql>
+            ALTER TABLE teacher_lesson_assignment
+                ADD CONSTRAINT fk_teacher_lesson_assignment_teacher
+                FOREIGN KEY (teacher_id) REFERENCES teacher(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE teacher_lesson_assignment
+                ADD CONSTRAINT fk_teacher_lesson_assignment_subject
+                FOREIGN KEY (subject_id) REFERENCES subject(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE teacher_lesson_assignment
+                ADD CONSTRAINT fk_teacher_lesson_assignment_school_class
+                FOREIGN KEY (school_class_id) REFERENCES school_class(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE teacher_lesson_assignment
+                ADD CONSTRAINT fk_teacher_lesson_assignment_academic_year
+                FOREIGN KEY (academic_year_id) REFERENCES academic_year(id) ON DELETE RESTRICT;
+        </sql>
+
+        <sql>
+            ALTER TABLE teacher_lesson_assignment
+                ADD CONSTRAINT uq_teacher_lesson_assignment
+                UNIQUE (teacher_id, subject_id, school_class_id, academic_year_id);
+        </sql>
+
+        <rollback>
+            <dropTable tableName="teacher_lesson_assignment"/>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>
