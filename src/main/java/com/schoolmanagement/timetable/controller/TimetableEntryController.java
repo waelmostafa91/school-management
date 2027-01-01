@@ -31,6 +31,8 @@ import java.util.UUID;
  * Timetable endpoints.
  * <ul>
  *   <li>{@code POST /api/v1/timetable-entries} — schedule a lesson</li>
+ *   <li>{@code GET /api/v1/timetable-entries} — list all timetable entries</li>
+ *   <li>{@code GET /api/v1/timetable-entries/{id}} — get a timetable entry by ID</li>
  *   <li>{@code GET /api/v1/timetables/classes/{classId}} — timetable entries for a class</li>
  *   <li>{@code GET /api/v1/timetables/teachers/{teacherId}} — timetable entries for a teacher</li>
  * </ul>
@@ -60,6 +62,25 @@ public class TimetableEntryController {
     public TimetableEntryResponse create(
             @Valid @RequestBody TimetableEntryRequest request) {
         return timetableEntryService.create(request);
+    }
+
+    @GetMapping("/timetable-entries")
+    @Operation(summary = "List all timetable entries", description = "Returns all non-soft-deleted timetable entries.")
+    @ApiResponse(responseCode = "200", description = "Timetable entries returned")
+    public List<TimetableEntryResponse> findAll() {
+        return timetableEntryService.findAll();
+    }
+
+    @GetMapping("/timetable-entries/{id}")
+    @Operation(summary = "Get a timetable entry by ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Timetable entry returned"),
+            @ApiResponse(responseCode = "404", description = "Timetable entry not found",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public TimetableEntryResponse findById(
+            @Parameter(description = "Timetable entry ID", required = true) @PathVariable UUID id) {
+        return timetableEntryService.findById(id);
     }
 
     @GetMapping("/timetables/classes/{classId}")

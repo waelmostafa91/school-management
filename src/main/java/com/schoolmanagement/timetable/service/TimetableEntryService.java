@@ -123,6 +123,27 @@ public class TimetableEntryService {
     }
 
     /**
+     * Returns all non-soft-deleted timetable entries.
+     */
+    @Transactional(readOnly = true)
+    public List<TimetableEntryResponse> findAll() {
+        return timetableEntryRepository.findAll().stream()
+                .map(this::toResponseWithSubject)
+                .toList();
+    }
+
+    /**
+     * Returns the timetable entry with the given ID, or throws {@link ResourceNotFoundException}
+     * (mapped to HTTP 404) when it does not exist or is soft-deleted.
+     */
+    @Transactional(readOnly = true)
+    public TimetableEntryResponse findById(UUID id) {
+        return timetableEntryRepository.findById(id)
+                .map(this::toResponseWithSubject)
+                .orElseThrow(() -> new ResourceNotFoundException("Timetable entry not found: " + id));
+    }
+
+    /**
      * Returns all timetable entries for the given class, optionally filtered by
      * academic year. Each entry is enriched with {@code subjectId} and
      * {@code subjectName} from the referenced teacher lesson assignment.
